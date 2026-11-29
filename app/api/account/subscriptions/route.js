@@ -3,6 +3,7 @@ import { customerFromToken, CUSTOMER_COOKIE } from "@/lib/customers";
 import { CART_COOKIE } from "@/lib/cart";
 import { HELD_CART_COOKIE } from "@/lib/subscriptions/held-cart";
 import { rateLimitAsync } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/origin-check";
 import { slog } from "@/lib/log";
 import { tenantHandler } from "@/lib/tenant-request";
 import { db } from "@/lib/db";
@@ -96,6 +97,7 @@ export const GET = tenantHandler(async (request) => {
 });
 
 export const POST = tenantHandler(async (request) => {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
   const customer = await me(request);
   if (!customer) return NextResponse.json(SIGN_IN, { status: 401 });
   const limited = await rateLimitAsync(request, { name: "account_subscriptions", limit: 30, windowMs: 10 * 60 * 1000 });

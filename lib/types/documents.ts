@@ -64,14 +64,11 @@ export interface DesignDocumentSettings {
   theme?: {
     kit?: string;
     version?: number;
+    package?: string | null;
     applied_at?: string;
-    /** Phase 2+: active open-engine theme package settings overrides */
-    packageId?: string;
-    packageVersion?: string;
-    customSettings?: Record<string, unknown>;
   } | null;
   logo?: {
-    media: string;
+    media?: string;
     alt?: string;
   } | null;
 }

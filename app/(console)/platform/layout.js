@@ -1,5 +1,7 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { PLATFORM_COOKIE } from "@/lib/platform/admin-auth";
+import { isPlatformSiteHost, platformSiteHosts } from "@/lib/platform-site";
 import { operatorFromCookie } from "@/lib/platform/require-operator";
 import { PLATFORM_NAV, operatorAccount } from "@/lib/platform/nav";
 import { PlatformShell } from "@/components/platform/shell/PlatformShell";
@@ -12,6 +14,9 @@ import { PlatformShell } from "@/components/platform/shell/PlatformShell";
 export const dynamic = "force-dynamic";
 
 export default async function PlatformLayout({ children }) {
+  const h = await headers();
+  const host = String(h.get("host") || h.get("x-forwarded-host") || "").split(",")[0].trim();
+  if (host && platformSiteHosts().length > 0 && !isPlatformSiteHost(host)) notFound();
   const jar = await cookies();
   const operator = await operatorFromCookie(jar.get(PLATFORM_COOKIE)?.value);
   if (!operator) return children;

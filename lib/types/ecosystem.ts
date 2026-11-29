@@ -58,7 +58,7 @@ export interface PluginManifest {
 }
 
 /** Phase 4 line 3: store events a plugin receives (lib/plugins/topics.js TOPICS). */
-export type WebhookTopic = "order.created" | "order.fulfilled" | "ping";
+export type WebhookTopic = "order.created" | "order.fulfilled" | "order.delivery_updated" | "ping";
 
 export type DeliveryStatus = "pending" | "retrying" | "delivered" | "failed" | "skipped";
 
@@ -79,7 +79,13 @@ export type SlotId =
   | "storefront.order.status"
   | "storefront.footer.above";
 
-export type BlockPrimitive = "badge_row" | "notice";
+export type BlockPrimitive =
+  | "badge_row"
+  | "notice"
+  | "rating_summary"
+  | "review_list"
+  | "link_list"
+  | "tracking_timeline";
 
 export interface PluginBlock {
   id: string;

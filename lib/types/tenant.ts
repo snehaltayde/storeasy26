@@ -75,23 +75,16 @@ export interface Market {
   international: boolean; // the founder's Razorpay international payments tick
 }
 
+/** Exactly BRAND_TOKEN_KEYS in lib/brand.js */
 export interface BrandTokens {
   accent?: string;
-  accent_hover?: string;
-  on_accent?: string;
   background?: string;
-  surface?: string;
-  surface_sunken?: string;
-  surface_strong?: string;
   foreground?: string;
-  text_muted?: string;
-  text_faint?: string;
-  border?: string;
-  radius?: "sharp" | "soft" | "rounded" | "pill" | string;
-  font_display?: string;
-  font_body?: string;
-  header_variant?: string;
-  footer_variant?: string;
+  radius?: "sm" | "md" | "lg" | "xl" | string;
+  type_scale?: "compact" | "regular" | "large" | string;
+  button_shape?: "pill" | "rounded" | "square" | string;
+  section_spacing?: "compact" | "regular" | "airy" | string;
+  heading_font?: "sans" | "serif" | string;
 }
 
 export interface ThemePin {
@@ -102,6 +95,7 @@ export interface ThemePin {
   release?: string | null;
   /** Phase 5 line 3: the uploaded theme package live on the store (thm_ + 16 hex), or null for a built-in look */
   package?: string | null;
+  source?: "upload" | "storeasy" | null;
   /** the package's own id (its slug), version and name, read when the pin is written */
   slug?: string | null;
   package_version?: string | null;
@@ -111,14 +105,22 @@ export interface ThemePin {
 export interface TenantConfig {
   site?: {
     name?: string;
+    title?: string;
     tagline?: string;
-    logo_text_1?: string;
-    logo_text_2?: string;
     footer_tagline?: string;
     legal_name?: string;
     support_email?: string;
     support_phone?: string;
+    logo?: {
+      text1?: string;
+      text2?: string;
+    };
   };
+  site_url?: string;
+  razorpay_key_id?: string;
+  ga4_measurement_id?: string;
+  meta_pixel_id?: string;
+  meta_test_event_code?: string;
   currency?: string;
   country?: string;
   timezone?: string;

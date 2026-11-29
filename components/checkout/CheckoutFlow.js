@@ -69,7 +69,10 @@ export default function CheckoutFlow({ cart: pageCart, razorpayEnabled, storeNam
   const chosen = method === "cod" && !terms.cod.available ? "razorpay" : method;
   const selected = chosen === "cod" ? terms.cod : terms.prepaid;
   // Phase 8 line 1: the store's delivery estimate for this PIN (lib/shipping.js), shown in the summary
-  const estimate = outsideBase ? null : computeShipping({ subtotal: 0, pincode: form.pincode || null, config: shippingConfig ?? undefined }).estimate ?? null;
+  const estimate =
+    outsideBase
+      ? null
+      : quote.estimate ?? computeShipping({ subtotal: 0, pincode: form.pincode || null, config: shippingConfig ?? undefined }).estimate ?? null;
   const shipping = { total: selected.shipping, codFee: chosen === "cod" ? terms.cod.fee : 0, estimate };
   const grandTotal = selected.total;
 
@@ -102,9 +105,12 @@ export default function CheckoutFlow({ cart: pageCart, razorpayEnabled, storeNam
   const intentKey = useRef(null);
   function paymentKey(rotate = false) {
     if (rotate || !intentKey.current) {
-      intentKey.current =
-        globalThis.crypto?.randomUUID?.() ||
-        `ik-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      if (typeof globalThis.crypto?.randomUUID === "function") {
+        intentKey.current = globalThis.crypto.randomUUID();
+      } else {
+        const hex = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+        intentKey.current = `ik-${hex}`;
+      }
     }
     return intentKey.current;
   }

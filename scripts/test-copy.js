@@ -1233,6 +1233,7 @@ const ROUTE_ENV = {
   "next/server": require("next/server"),
   "@/lib/rate-limit": await import("../lib/rate-limit.js"),
   "@/lib/log": await import("../lib/log.js"),
+  "@/lib/origin-check": await import("../lib/origin-check.js"),
   "@/lib/tenant-request": tenantReqMod,
   "@/lib/storefront-request": { tfetch: tenantReqMod.tfetch, storefrontHandler: tenantReqMod.tenantHandler },
 };

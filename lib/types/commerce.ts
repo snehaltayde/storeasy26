@@ -114,6 +114,13 @@ export interface Cart {
     valid: boolean;
     reason?: string;
   } | null;
+  progress?: {
+    nudges: Array<Record<string, unknown>>;
+    unlocked: Array<Record<string, unknown>>;
+  };
+  market?: string;
+  renewalStale?: boolean;
+  renewalNotice?: string | null;
 }
 
 export interface BatchCartItemInput {
@@ -131,20 +138,19 @@ export interface CheckoutCapability {
 
 export type OrderStatus =
   | "pending_payment"
-  | "paid"
   | "cod_pending"
+  | "paid"
   | "syncing_shopify"
   | "synced"
   | "sync_failed"
-  | "cancelled"
-  | "refunded";
+  | "cancelled";
 
 export interface OrderSummary {
   id: string;
   email: string;
   status: OrderStatus;
   fulfillmentStatus: string | null;
-  paymentMethod: "cod" | "razorpay" | "prepaid" | string;
+  paymentMethod: "cod" | "razorpay" | string;
   total: number;
   currency: string;
   createdAt: string;

@@ -1,7 +1,9 @@
 import { NextResponse, after } from "next/server";
 import { CART_COOKIE } from "@/lib/cart";
 import { CONSENT_COOKIE, isConsentGranted, scrubPiiParams } from "@/lib/track/names";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitAsync } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/origin-check";
+import { db } from "@/lib/db";
 import { storeEvent, enqueueForward, runEventSweep, isFunnelEvent } from "@/lib/events";
 import { tenantHandler } from "@/lib/tenant-request";
 import {
@@ -33,7 +35,8 @@ const clientIp = (request) => {
 
 
 export const POST = tenantHandler(async (request) => {
-  const limited = rateLimit(request, { name: "track", limit: 60 });
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
+  const limited = await rateLimitAsync(request, { name: "track", limit: 60 });
   if (limited) return limited;
 
   const raw = await request.text();
@@ -76,6 +79,26 @@ export const POST = tenantHandler(async (request) => {
   const userData = {};
   if (body.email) userData.em = hashEmail(body.email);
   if (body.phone) userData.ph = hashPhone(body.phone);
+
+  if (name === "purchase") {
+    const oid = String(body.params?.transaction_id || eventId || "");
+    const cid = cookies[CART_COOKIE] || "";
+    const match =
+      oid && cid
+        ? await db
+            .selectFrom("orders")
+            .select(["id", "total", "currency", "payment_method"])
+            .where("id", "=", oid)
+            .where("cart_id", "=", cid)
+            .executeTakeFirst()
+            .catch(() => null)
+        : null;
+    if (!match) {
+      return NextResponse.json({ ok: true, dropped: "unverified_purchase" }, { status: 202 });
+    }
+    body.value = match.total;
+    body.currency = match.currency || "INR";
+  }
 
   const stored = await storeEvent({
     eventId,

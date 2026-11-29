@@ -334,11 +334,12 @@ export default async function RootLayout({ children }) {
     // P2-VGATE: brand and theme are awaited inside tfetch; any failure to read
     // them shows the neutral curtain.
     const [name, brand, theme] = await tfetch(async () => [siteName(), await resolvedBrand(), await resolvedTheme()]).catch(() => NEUTRAL_CURTAIN);
-    const kit = kitAttr(theme);
-    const brandCss = brandCssVars(brand ? resolveBrand(brand) : null, { kit });
+    const pkg = theme ? await tfetch(() => packageFor(theme)).catch(() => null) : null;
+    const kit = pkg ? pkg.kit : kitAttr(theme);
+    const brandCss = [brandCssVars(brand ? resolveBrand(brand) : null, { kit, surfaces: pkg?.surfaces ?? null }), pkg ? compileStyles(pkg.styles, pkg.slug) : ""].filter(Boolean).join("\n");
     const palette = curtainPalette(brand);
     return (
-      <html lang="en" data-kit={kit} className={`${Geist.variable} ${GeistMono.variable} ${Fraunces.variable} h-full`}>
+      <html lang="en" data-kit={kit} data-theme={pkg?.slug ?? undefined} className={`${Geist.variable} ${GeistMono.variable} ${Fraunces.variable} h-full`}>
         {brandCss ? <style id="brand-vars" precedence="default" href="brand-vars">{brandCss}</style> : null}
         {/* Colours inline from curtainPalette: every text tone reaches 4.5:1 on
             the brand's background. data-curtain marks what the edge drill measures. */}

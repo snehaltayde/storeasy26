@@ -1,14 +1,14 @@
 # Architecture
 
-Recorded on 2026-11-24 from the code at `main` 68f31cc, as it is. Where this page and the
+Updated on 2026-11-30 from `main` (`storeasy.in` production readiness). Where this page and the
 code disagree, the code wins and this page is fixed.
 
 ## Data model
 
 There are two kinds of database:
 
-- **One store database per tenant** (libSQL/Turso). The base tables are in `lib/schema.sql`; later ones are in `migrations/tenant/0002…0027`. A store's data is scoped by being in that store's own database, so no table carries a tenant id.
-- **One control-plane database** (`lib/platform/schema.sql` + `migrations/platform/0002…0010`). Its tables carry `tenant_id` where they belong to a store.
+- **One store database per tenant** (libSQL/Turso). The base tables are in `lib/schema.sql`; later ones are in `migrations/tenant/0002…0044`. A store's data is scoped by being in that store's own database, so no table carries a tenant id.
+- **One control-plane database** (`lib/platform/schema.sql` + `migrations/platform/0002…0020`). Its tables carry `tenant_id` where they belong to a store.
 
 Full columns and types are in the SQL files named below. This page lists each table's purpose, key and how rows go away. Columns are listed only for the tables new work touches most.
 
@@ -51,17 +51,27 @@ Full columns and types are in the SQL files named below. This page lists each ta
 | `events`, `notifications`, `contact_messages`, `privacy_requests`, `app_errors` | Analytics events, outgoing email, contact form, privacy requests, errors | `id` | Pruned / kept |
 | `plugin_endpoints`, `plugin_events`, `plugin_deliveries` | Plugin webhooks (Phase 4 line 3, 0032): a custom app's HTTPS address, its one approved host (its egress allowlist), its topics and its signing secret (encrypted; the previous one signs alongside for 24 h after a rotation); the outbox of store events (snapshots with no customer details, unique idempotency key); one delivery per event and subscriber with its own attempts and schedule (its id is the `webhook-id` header) | `id` (`pwe_`, `evt_`, `dlv_`) | Events and deliveries pruned after 30 days during fan-out; endpoints kept (uninstall archives the install) |
 | `plugin_installs` | Installed plugins (Phase 4, 0030): plugin id, version, status `enabled` / `disabled` / `uninstalled`, the scopes the admin approved, plain settings, secret settings encrypted in `secrets_enc` (never sent to a browser); one live install per plugin (a unique partial index) | `id` (`pin_`) | Never deleted: uninstall archives the row |
+| `plugin_placements` | Storefront slot placements per install & block (0031) | `id` (`ppl_`) | Kept (filtered by enabled install) |
+| `plugin_tokens` | Scoped read-only app bearer tokens with `secret_hash` (0033) | `id` (`tok_`) | Revoked via `revoked_at` |
+| `theme_packages` | Uploaded & first-party `storeasy-theme/1` packages (`source`, `sha256`, 0034–0035) | `id` (`thm_`) | Archived (`archived_at`), never deleted |
+| `cod_otps`, `customer_addresses` | Ephemeral COD phone/email OTP challenges (0036) & saved customer address book (0037) | `id` / `customer_id` | Redacted/expired / privacy erase |
+| `reviews`, `review_invites`, `review_optouts` | Verified buyer reviews, tokenized invites & hashed email opt-outs (0040) | `id` / `email_hash` | Privacy erase |
+| `shipment_tracking`, `courier_auth`, `courier_pin_cache` | Shiprocket AWB status timeline, encrypted courier tokens & serviceability cache (0041) | `awb` / `pin` | TTL / cache refresh |
+| `messaging_consents`, `whatsapp_templates`, `whatsapp_reminders` | WhatsApp opt-in audit ledger, approved templates & cart reminder log (0042) | `id` / `kind` / `cart_id` | Privacy erase deletes consents by phone/account |
+| `ai_usage_ledger` | Per-day token & cost ledger for AI Copilot & Insights calls (0043) | `id` | Kept |
+| `subscriptions`, `subscription_cycles` | Recurring delivery plans, interval & renewal cycle history (0044) | `id` | Cancelled, never deleted |
 
 ### Control-plane database
 
 | Table | Purpose | Key | Deletion |
 |---|---|---|---|
-| `tenants` | Each store: `id`, `name`, `status`, `db_url`, `db_token` (encrypted `k1:`), `config` JSON (brand, theme_pin, onboarding, checkout settings), `secrets` (encrypted) | `id` | Suspended, not deleted |
+| `tenants` | Each store: `id`, `name`, `status`, `db_url`, `db_token` (encrypted `k1:`), `config` JSON (brand, theme_pin, onboarding, checkout settings, markets), `secrets` (encrypted) | `id` | Suspended, not deleted |
 | `domains` | Host → tenant | host | Removed by operator |
 | `users`, `memberships`, `invitations`, `sessions`, `login_limits` | People, their role per store, invites, sessions, login throttling | `id` | Revoked |
 | `support_grants` | Time-boxed operator access to a store | `id` | Expire |
 | `jobs`, `webhook_inbox`, `provision_runs` | Durable job queue, received webhooks, store provisioning runs | `id` | Pruned |
-| `plans`, `subscriptions`, `billing_events`, `usage_events`, `entitlement_overrides`, `cost_inputs` | Storeasy's own billing of stores | `id` | Kept |
+| `plans`, `subscriptions`, `billing_events`, `usage_events`, `entitlement_overrides`, `cost_inputs` | Storeasy's own billing of stores (with plan tiers in 0020) | `id` | Kept |
+| `signups`, `platform_mail`, `onboarding_progress`, `operator_notes`, `export_links` | Self-serve signup verification, outbound platform email log (0011), onboarding checklist & notes (0014), single-use 15-minute export links (0018) | `id` / `jti` | Pruned after expiry |
 | `audit_log` | Every merchant and operator write: actor, action, resource, diff | `id` | Kept |
 | `feature_flags`, `incidents`, `leads`, `case_studies` | Flags, status-page incidents, sales leads, marketing | `id` | Kept |
 | `agencies`, `agency_members`, `agency_grants`, `agency_kits`, `agency_referrals`, `agency_commissions`, `client_approvals` | Agency partner programme (removed) | `id` | Unused since 2026-11-24, kept (migrations are additive) |
@@ -169,6 +179,11 @@ All background work is the durable `jobs` table (control plane), run by `runDueJ
 | `plugin_fanout` | A plugin event (order created or fulfilled) | `plugin_deliveries` rows, one `plugin_delivery` job each, the 30-day prune |
 | `plugin_delivery` | Fan-out, Resend, Send test event | One signed HTTPS POST to a custom app's approved host (or a first-party handler); re-queues itself on its own retry schedule |
 | `generate` | First run | Starter home and design drafts (`lib/first-run/generate.js`) |
+| `provision_store` | Self-serve signup | Provisions Turso DB, tenant row, starter domain & admin user |
+| `cod_otp_redact` | COD OTP cleanup | Redacts expired/sent OTP codes from tenant notifications |
+| `onboarding_sweep` | Periodic sweep | Refreshes tenant onboarding progress snapshots |
+| `plugin_sweep` | Periodic sweep | Reviews/WhatsApp reminders/subscriptions/Shiprocket periodic sweeps |
+| `courier_refetch` | Shiprocket webhook | Polls Shiprocket tracking timeline for updated AWBs |
 
 ## External services
 
@@ -182,6 +197,6 @@ All background work is the durable `jobs` table (control plane), run by `runDueJ
 | Cloudflare R2 (optional) | Media | Falls back to SQLite BLOB | — |
 | Upstash Redis (optional) | Rate limits | Falls back to in-memory | — |
 | Meta CAPI (optional) | Ads conversions | Event kept; forward retried | — |
-| Anthropic (optional) | AI insights; later the AI copilot | Generators work without it (GEN-01) | Budget ledger |
+| Anthropic / OpenAI / Gemini (optional) | AI insights & Copilot | Falls back to deterministic generators or unconfigured status | Budget ledger |
 
-Nothing is hosted yet: none of these has been exercised against a real hosted account in this codebase's current state.
+Production hosting targets Vercel (`storeasy.in`) with Turso databases and Resend/Razorpay integrations.

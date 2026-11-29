@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { getTenant } from "@/lib/platform/control.js";
 import { verifyState, verifyOAuthCallbackHmac } from "@/lib/platform/oauth.js";
 import { completeConnection } from "@/lib/platform/shopify-connect.js";
+import { requestOrigin } from "@/lib/origin-check";
 
 // Shopify OAuth callback (Session 21). NOT operator-gated — Shopify redirects
 // the merchant's browser here. Security: the HMAC-signed state names the
@@ -102,7 +103,7 @@ export async function GET(request) {
       tenant,
       code,
       shop,
-      platformUrl: process.env.PLATFORM_URL || request.nextUrl.origin,
+      platformUrl: process.env.PLATFORM_URL || requestOrigin(request),
       defer: after,
       started,
     });

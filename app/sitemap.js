@@ -1,15 +1,32 @@
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/site";
 import { tfetch } from "@/lib/storefront-request";
 import { resolvedContentPageList, resolvedJournalEntries, isStoreClosed } from "@/lib/content/resolve";
+import { isPlatformSiteHost } from "@/lib/platform-site";
 
 // Full-catalog sitemap (Session 16): every product + collection from Turso,
 // plus the content pages. Regenerated per request (catalog syncs mutate it).
 export const dynamic = "force-dynamic";
 
+const PLATFORM_ROUTES = ["/", "/pricing", "/templates", "/integrations", "/trust", "/customers", "/signup", "/contact"];
+
 // Tenant-scoped (S20): each host's sitemap lists ITS catalog on ITS origin,
 // so the WHOLE body (queries + siteUrl() calls) runs inside the tenant scope.
-export default function sitemap() {
+// Marketing hosts (storeasy.in) list the platform routes without requiring a tenant.
+export default async function sitemap() {
+  const h = await headers();
+  const rawHost = h.get("host") || h.get("x-forwarded-host");
+  if (isPlatformSiteHost(rawHost)) {
+    const host = String(rawHost || "").split(",")[0].trim();
+    const proto = String(h.get("x-forwarded-proto") || "").split(",")[0].trim() || (process.env.NODE_ENV === "production" ? "https" : "http");
+    const origin = String(process.env.PLATFORM_URL || (host ? `${proto}://${host}` : "https://storeasy.in")).replace(/\/+$/, "");
+    return PLATFORM_ROUTES.map((path) => ({
+      url: `${origin}${path}`,
+      changeFrequency: path === "/" ? "daily" : "weekly",
+      priority: path === "/" ? 1 : 0.7,
+    }));
+  }
   return tfetch(buildSitemap);
 }
 

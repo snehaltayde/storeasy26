@@ -1,7 +1,7 @@
 /* Storeasy PWA service worker — app-shell + runtime caching (S36: per-tenant
    branded /offline + /manifest.webmanifest are DYNAMIC routes precached at
    install, so each tenant origin caches its own branding). */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_CACHE = `storeasy-static-${VERSION}`;
 const RUNTIME_CACHE = `storeasy-runtime-${VERSION}`;
 const PRECACHE = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png"];
@@ -10,7 +10,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) => Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => {}))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -38,7 +38,9 @@ self.addEventListener("fetch", (event) => {
 
   // Page navigations: network-first, fall back to a cached offline shell.
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/offline")));
+    event.respondWith(
+      fetch(request).catch(() => caches.match("/offline").then((r) => r || Response.error())),
+    );
     return;
   }
 
@@ -54,11 +56,16 @@ self.addEventListener("fetch", (event) => {
         const cached = await cache.match(request);
         const network = fetch(request)
           .then((res) => {
-            if (res && res.status === 200) cache.put(request, res.clone());
+            // Accept both same-origin 200 responses and no-cors opaque CDN image responses (status 0).
+            if (res && (res.status === 200 || res.type === "opaque")) cache.put(request, res.clone());
             return res;
           })
           .catch(() => cached || Response.error());
-        return cached || network;
+        if (cached) {
+          event.waitUntil(network);
+          return cached;
+        }
+        return network;
       }),
     );
   }

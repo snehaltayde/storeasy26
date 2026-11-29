@@ -3,6 +3,7 @@ import { getTenant } from "@/lib/platform/control.js";
 import { signState, buildAuthorizeUrl } from "@/lib/platform/oauth.js";
 import { verifyPlatformToken, PLATFORM_COOKIE } from "@/lib/platform/admin-auth";
 import { cronAuthorized } from "@/lib/cron-auth";
+import { requestOrigin } from "@/lib/origin-check";
 
 // Start the per-tenant Shopify OAuth connect flow (Session 21).
 //   GET /api/connect/shopify/start?tenant=<slug>&secret=<CRON_SECRET>
@@ -41,7 +42,7 @@ export async function GET(request) {
     );
   }
 
-  const redirectUri = `${request.nextUrl.origin}/api/connect/shopify/callback`;
+  const redirectUri = `${requestOrigin(request)}/api/connect/shopify/callback`;
   const url = buildAuthorizeUrl({ shopDomain, clientId, redirectUri, state: signState(slug) });
   return NextResponse.redirect(url, 302);
 }

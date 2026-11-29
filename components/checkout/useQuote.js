@@ -13,7 +13,7 @@ export const quoteKey = (cart, pincode, country = "") => `${String(pincode || ""
 // onMarket(data): the answer moved the market (another country), with that
 // market's cart and rates; the caller redraws from them and the key follows.
 export default function useQuote({ cart, address, onMarket = null }) {
-  const [quote, setQuote] = useState(null); // { key, terms }
+  const [quote, setQuote] = useState(null); // { key, terms, estimate }
   const seq = useRef(0);
   const key = quoteKey(cart, address?.pincode, address?.country_code);
   useEffect(() => {
@@ -27,10 +27,11 @@ export default function useQuote({ cart, address, onMarket = null }) {
         });
         const data = await res.json();
         if (mine !== seq.current || !data?.ok || !data.quote) return;
+        const estimate = data.quote?.estimate ?? null;
         if (data.marketChanged && data.cart) {
-          setQuote({ key: quoteKey(data.cart, address?.pincode, address?.country_code), terms: data.quote });
+          setQuote({ key: quoteKey(data.cart, address?.pincode, address?.country_code), terms: data.quote, estimate });
           onMarket?.(data);
-        } else setQuote({ key, terms: data.quote });
+        } else setQuote({ key, terms: data.quote, estimate });
       } catch {
         // the preview stays; placing the order reprices anyway
       }
@@ -39,6 +40,7 @@ export default function useQuote({ cart, address, onMarket = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   // a refusal hands back a fresh quote for the cart it priced
-  const replace = (terms, forCart) => setQuote(terms ? { key: quoteKey(forCart, address?.pincode, address?.country_code), terms } : null);
-  return { terms: quote?.key === key ? quote.terms : null, replace };
+  const replace = (terms, forCart, estimate = null) =>
+    setQuote(terms ? { key: quoteKey(forCart, address?.pincode, address?.country_code), terms, estimate } : null);
+  return { terms: quote?.key === key ? quote.terms : null, estimate: quote?.key === key ? quote.estimate : null, replace };
 }

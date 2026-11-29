@@ -32,6 +32,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const fail = (status, error) => NextResponse.json({ error }, { status });
+const DUMMY_SCRYPT_HASH = "scrypt:16384:8:1:N5P8tkHvcCh2OShEt4wqbQ==:vxhkQcIBp467p/HWA4APS9zqE8HGMe9MR0ezBbYXXf0=";
 
 const sessionResponse = async (user, request) => {
   const { token } = await createSession({
@@ -69,11 +70,13 @@ export async function POST(request) {
       return fail(429, "Too many attempts — try again later");
     }
     const user = await findUserByEmail(email);
-    const okPassword =
+    const verified = await verifyPassword(password, user?.password_hash || DUMMY_SCRYPT_HASH);
+    const okPassword = Boolean(
       user &&
       user.status === "active" &&
       Number(user.is_operator) === 1 &&
-      (await verifyPassword(password, user.password_hash));
+      verified,
+    );
     if (!okPassword) {
       slog("platform_login_failed", { reason: "credentials" });
       return fail(401, "Wrong email or password");

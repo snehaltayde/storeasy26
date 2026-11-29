@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { rateLimitAsync } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/origin-check";
 import { storefrontHandler } from "@/lib/storefront-request";
 import { requestMarket } from "@/lib/market-request";
 import {
@@ -67,6 +68,7 @@ export const GET = storefrontHandler(async (request) => {
 });
 
 export const POST = storefrontHandler(async (request) => {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
   const limited = await rateLimitAsync(request, { name: "cart", limit: 60 });
   if (limited) return limited;
   let id = request.cookies.get(CART_COOKIE)?.value;

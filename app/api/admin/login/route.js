@@ -25,6 +25,7 @@ const COOKIE_OPTS = {
 };
 
 const fail = (status, error) => NextResponse.json({ error }, { status });
+const DUMMY_SCRYPT_HASH = "scrypt:16384:8:1:N5P8tkHvcCh2OShEt4wqbQ==:vxhkQcIBp467p/HWA4APS9zqE8HGMe9MR0ezBbYXXf0=";
 
 export const POST = tenantHandler(async (request) => {
   if (!sameOrigin(request)) return fail(403, "Cross-origin request rejected");
@@ -50,7 +51,8 @@ export const POST = tenantHandler(async (request) => {
       }
     }
     const user = await findUserByEmail(email);
-    const okPassword = user && user.status === "active" && (await verifyPassword(password, user.password_hash));
+    const verified = await verifyPassword(password, user?.password_hash || DUMMY_SCRYPT_HASH);
+    const okPassword = Boolean(user && user.status === "active" && verified);
     const role = okPassword ? await membershipRole(user.id, tenantId()) : null;
     if (!okPassword || !role) {
       slog("admin_login_failed", { reason: !okPassword ? "credentials" : "no_membership" });

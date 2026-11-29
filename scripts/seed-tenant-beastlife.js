@@ -23,7 +23,7 @@ const tenant = await upsertTenant({
   dbToken: process.env.TURSO_DB_AUTH_TOKEN || null,
   config: {
     shopify_store_domain: process.env.SHOPIFY_STORE_DOMAIN,
-    shopify_api_version: process.env.SHOPIFY_API_VERSION || "2025-10",
+    shopify_api_version: process.env.SHOPIFY_API_VERSION || "2026-07",
     shopify_client_id: process.env.SHOPIFY_CLIENT_ID || null,
     razorpay_key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
     ga4_measurement_id: process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID || null,

@@ -5,6 +5,7 @@ import { estimateFor } from "@/lib/delivery/estimate-source";
 import { tenantShippingConfig, currentTenant } from "@/lib/tenant-context";
 import { CONSENT_COOKIE } from "@/lib/track/names";
 import { rateLimitAsync } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/origin-check";
 import { slog } from "@/lib/log";
 import {
   createOrder,
@@ -324,6 +325,7 @@ const clearPlacedCart = (cartId, orderId) =>
 // charged. A failed fresh read falls back to the cached row: a control-plane
 // blip never closes checkout, and the amount check holds either way.
 export const POST = tenantHandler(async (request) => {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
   // S32 (BE06): the per-tenant capability gate — checkout modes are explicit
   // configuration, never silently switched. Browsing and the cart stay up.
   const capability = checkoutCapability();
@@ -388,6 +390,10 @@ export const POST = tenantHandler(async (request) => {
       if (!ctx.supported) return unsupportedCountry(ctx);
       const cart = await getCart(cartId || null, { market: ctx.market });
       const quote = termsFor(cart, address, ctx.market);
+      const pin = pincodeFor(ctx.market, address);
+      const baseEst = ctx.market ? null : computeShipping({ subtotal: 0, pincode: pin, config: shippingConfigFor(null) }).estimate ?? null;
+      const estimate = pin ? await estimateFor({ pin, storeEstimate: baseEst }) : baseEst;
+      if (estimate) quote.estimate = estimate;
       if (!ctx.changed) return NextResponse.json({ ok: true, quote });
       return setMarketCookie(NextResponse.json({ ok: true, quote, marketChanged: true, currency: cart.currency, cart: shopperCart(cart), shippingConfig: shippingConfigFor(ctx.market) }), ctx);
     }

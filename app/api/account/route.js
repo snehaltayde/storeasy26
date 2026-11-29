@@ -7,6 +7,7 @@ import { rateLimitAsync } from "@/lib/rate-limit";
 import { slog } from "@/lib/log";
 import { shopperErrorMessage } from "@/lib/shopper-errors";
 import { tenantHandler } from "@/lib/tenant-request";
+import { sameOrigin } from "@/lib/origin-check";
 
 // Shopper account API (S45 / BE30 + SF10–12). Passwordless email OTP;
 // session = httpOnly tenant-host cookie (hashed at rest). Enumeration-safe:
@@ -27,7 +28,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const COOKIE = CUSTOMER_COOKIE;
-const COOKIE_OPTS = { httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 24 * 60 * 60 };
+const COOKIE_OPTS = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 24 * 60 * 60 };
 
 const me = (request) => customerFromToken(request.cookies.get(COOKIE)?.value);
 
@@ -55,6 +56,7 @@ export const GET = tenantHandler(async (request) => {
 });
 
 export const POST = tenantHandler(async (request) => {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
   const body = await request.json().catch(() => ({}));
   try {
     if (body.action === "request_otp") {

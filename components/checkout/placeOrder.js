@@ -108,6 +108,12 @@ export async function placeOrder(ctx, isRetry = false) {
     const ready = await loadRazorpay();
     if (!ready) throw new Error("Could not open the payment window — check your connection and try again.");
 
+    const brandAccent =
+      typeof document !== "undefined"
+        ? getComputedStyle(document.documentElement).getPropertyValue("--accent-500").trim()
+        : "";
+    const themeColor = /^#[0-9a-fA-F]{6}$/.test(brandAccent) ? brandAccent : "#0a0a0b";
+
     const rzp = new window.Razorpay({
       key: data.keyId,
       order_id: data.razorpayOrderId,
@@ -116,7 +122,7 @@ export async function placeOrder(ctx, isRetry = false) {
       name: storeName,
       description: `Order ${data.orderId}`,
       prefill: { name: form.name, email: form.email, contact: form.phone },
-      theme: { color: "#0a0a0b" },
+      theme: { color: themeColor },
       handler: async (response) => {
         const result = await confirmPayment(async () => {
           const r = await fetch("/api/checkout", {
