@@ -120,6 +120,8 @@ export const READ_CONTROLS = [
   { path: "app/(console)/admin/(authed)/error.js", reason: "Try again re-renders the failed page's segment (reset(), a re-read, no write)", marks: 1 },
   // Phase 7 line 1: the Storeasy themes cards
   { path: "components/admin/themes/FlagshipCards.js", reason: "Details is a link to /admin/themes/<slug> (a GET); Preview opens the founder preview of the draft (POST /api/admin/preview-session create + showDesign, storefront.read, which writes no store content), as the draft bar's Preview", marks: 2 },
+  // Release 1.1.0: Storeasy UI Kit style gallery
+  { path: "components/admin/themes/UiKitStyleGallery.js", reason: "the All / Light / Dark tablist filters styles in the browser, Details is a link to /admin/themes/<slug> (a GET), and Preview opens the founder preview of the draft (POST /api/admin/preview-session create + showDesign, storefront.read, no content write)", marks: 3 },
 ];
 
 // Reads sent as a non-GET request: { page, method, path, reason, body? }. page

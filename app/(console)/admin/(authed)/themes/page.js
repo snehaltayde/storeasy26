@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { adminActor, ADMIN_COOKIE, PLATFORM_COOKIE, SUPPORT_COOKIE } from "@/lib/admin-auth";
 import { roleAllows } from "@/lib/platform/authz";
 import { tfetch } from "@/lib/console-request";
-import { builtinLooks, listFlagships, listPackages, themeState } from "@/lib/themes/packages";
+import { builtinLooks, listFlagships, listPackages, listUiKitStyles, themeState } from "@/lib/themes/packages";
 import { NoAccess } from "@/components/admin/settings/NoAccess";
 import { PageHeader } from "@/components/kit/page-header";
 import { ThemeLibrary } from "@/components/admin/themes/ThemeLibrary";
@@ -23,11 +23,13 @@ export default async function AdminThemesPage({ searchParams }) {
   if (!actor) redirect("/admin/login");
   if (!roleAllows(actor.role, "storefront.read")) return <NoAccess role={actor.role} page />;
   // Phase 7 line 1: the flagships, and every installed row for the look names
-  const [packages, installed, flagships, state] = await tfetch(() => Promise.all([listPackages({ archived }), archived ? listPackages() : null, listFlagships(), themeState()]));
+  const [packages, installed, flagships, uiKitStyles, state] = await tfetch(() =>
+    Promise.all([listPackages({ archived }), archived ? listPackages() : null, listFlagships(), archived ? [] : listUiKitStyles(), themeState()]),
+  );
   return (
     <>
       <PageHeader title="Themes" description="The looks your store can use. Uploading a theme changes nothing on your store until you choose it and publish." actions={<UploadThemeDialog role={actor.role} />} />
-      <ThemeLibrary builtins={builtinLooks()} flagships={flagships} packages={packages} installed={installed} archived={archived} state={state} role={actor.role} />
+      <ThemeLibrary builtins={builtinLooks()} flagships={flagships} uiKitStyles={uiKitStyles} packages={packages} installed={installed} archived={archived} state={state} role={actor.role} />
     </>
   );
 }

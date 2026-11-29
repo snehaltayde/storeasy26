@@ -116,6 +116,159 @@ export default function Footer({
     );
   }
 
+  if (variant === "wordmark") {
+    return (
+      <footer {...doc} data-part="footer" data-footer-variant="wordmark" className="mt-20 border-t border-sf-border-soft bg-sf-surface-muted">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+          <div className="border-b border-sf-border pb-8">
+            <p className="font-display text-4xl font-extrabold tracking-tight sm:text-6xl">
+              <FooterMark logo={logo} editing={editing} />
+            </p>
+            <Tagline tagline={tagline} editing={editing} className="mt-3 max-w-lg text-sm text-sf-text-subtle" />
+          </div>
+          <div className="mt-8 grid gap-8 sm:grid-cols-3">
+            <div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-sf-text-faint">Shop</p>
+              <ul className="space-y-2 text-sm text-sf-text-subtle">
+                <li>
+                  <Link href="/collections" data-part="footer-link" className="hover:text-sf-text">
+                    All collections
+                  </Link>
+                </li>
+                {shopItems.map((i) => (
+                  <li key={i.key}>
+                    <Link href={i.href} data-part="footer-link" className="hover:text-sf-text">
+                      {i.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-sf-text-faint">Company</p>
+              <ul className="space-y-2 text-sm text-sf-text-subtle">
+                {pages.about ? (
+                  <li>
+                    <Link href="/about" data-part="footer-link" className="hover:text-sf-text">
+                      About us
+                    </Link>
+                  </li>
+                ) : null}
+                <li>
+                  <Link href="/contact" data-part="footer-link" className="hover:text-sf-text">
+                    Contact
+                  </Link>
+                </li>
+                {pages.policies.map((p) => (
+                  <li key={p.href}>
+                    <Link href={p.href} data-part="footer-link" className="hover:text-sf-text">
+                      {p.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-sf-text-faint">Support</p>
+              <ul className="space-y-2 text-sm text-sf-text-subtle">
+                {support.email ? (
+                  <li>
+                    <a href={`mailto:${support.email}`} data-part="footer-link" className="hover:text-sf-text">
+                      {support.email}
+                    </a>
+                  </li>
+                ) : null}
+                {support.phone ? (
+                  <li>
+                    <a href={`tel:${support.phone.replace(/[^+\d]/g, "")}`} data-part="footer-link" className="hover:text-sf-text">
+                      {support.phone}
+                    </a>
+                  </li>
+                ) : null}
+              </ul>
+              {picker ? <div className="mt-4">{picker}</div> : null}
+            </div>
+          </div>
+          <p className="mt-10 border-t border-sf-border pt-6 text-xs text-sf-text-faint">© {legalName}</p>
+        </div>
+      </footer>
+    );
+  }
+
+  if (variant === "split") {
+    return (
+      <footer {...doc} data-part="footer" data-footer-variant="split" className="mt-20 border-t border-sf-border-soft bg-sf-surface-muted">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+          <div className="grid gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="text-2xl font-extrabold">
+                <FooterMark logo={logo} editing={editing} />
+              </p>
+              <Tagline tagline={tagline} editing={editing} className="mt-3 max-w-sm text-sm leading-relaxed text-sf-text-subtle" />
+              <div className="mt-5 flex flex-wrap gap-3 text-xs font-semibold">
+                <Link href="/collections" className="rounded-sf-button bg-sf-inverse px-4 py-2 text-sf-on-inverse hover:bg-sf-inverse-hover">
+                  Browse catalog
+                </Link>
+                <Link href="/contact" className="rounded-sf-button border border-sf-border px-4 py-2 text-sf-text hover:bg-sf-surface">
+                  Contact support
+                </Link>
+              </div>
+              {picker ? <div className="mt-6">{picker}</div> : null}
+            </div>
+            <div className="grid gap-8 sm:grid-cols-2 lg:col-span-7">
+              <div>
+                <p className="mb-3 text-sm font-semibold text-sf-text">Collections</p>
+                <ul className="space-y-2 text-sm text-sf-text-subtle">
+                  {shopItems.map((i) => (
+                    <li key={i.key}>
+                      <Link href={i.href} data-part="footer-link" className="hover:text-sf-text">
+                        {i.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="mb-3 text-sm font-semibold text-sf-text">Information & Support</p>
+                <ul className="space-y-2 text-sm text-sf-text-subtle">
+                  {pages.about ? (
+                    <li>
+                      <Link href="/about" data-part="footer-link" className="hover:text-sf-text">
+                        About us
+                      </Link>
+                    </li>
+                  ) : null}
+                  {pages.policies.map((p) => (
+                    <li key={p.href}>
+                      <Link href={p.href} data-part="footer-link" className="hover:text-sf-text">
+                        {p.label}
+                      </Link>
+                    </li>
+                  ))}
+                  {support.email ? (
+                    <li>
+                      <a href={`mailto:${support.email}`} data-part="footer-link" className="hover:text-sf-text">
+                        {support.email}
+                      </a>
+                    </li>
+                  ) : null}
+                  {support.phone ? (
+                    <li>
+                      <a href={`tel:${support.phone.replace(/[^+\d]/g, "")}`} data-part="footer-link" className="hover:text-sf-text">
+                        {support.phone}
+                      </a>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            </div>
+          </div>
+          <p className="mt-10 border-t border-sf-border pt-6 text-xs text-sf-text-faint">© {legalName}</p>
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer {...doc} data-part="footer" className="mt-20 border-t border-sf-border-soft bg-sf-surface-muted">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">

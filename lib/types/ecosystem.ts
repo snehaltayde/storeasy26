@@ -178,8 +178,8 @@ export interface ThemeHomeSection {
 export interface ThemeTemplates {
   pdp?: "classic" | "editorial";
   collection?: "standard" | "sidebar";
-  header?: "standard" | "centered";
-  footer?: "columns" | "minimal";
+  header?: "standard" | "centered" | "floating_pill" | "utility_dock";
+  footer?: "columns" | "minimal" | "wordmark" | "split";
   home?: { sections: ThemeHomeSection[] };
 }
 

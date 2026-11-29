@@ -721,6 +721,8 @@ await t("unit: a shopper render of an edited product (card and product page) con
       "@/components/plugins/PluginSlot": nothing, // Phase 4 line 2: an async server component
       "@/components/ProductCard": ProductCard,
       "@/lib/sanitize": await import("../lib/sanitize.js"),
+      "./PdpTabs": await loadComponent("components/pdp/PdpTabs.js", {}),
+      "./FrequentlyBoughtTogether": nothing,
     }),
     "@/lib/repo": repo,
     "@/lib/reviews/jsonld": await import("../lib/reviews/jsonld.js"), // Phase 9 line 1: the review rating (none: no Reviews install)

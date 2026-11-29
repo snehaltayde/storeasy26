@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SearchBox from "./SearchBox";
 import CartButton from "./cart/CartButton";
+import HeaderMobileDrawer from "./HeaderMobileDrawer";
 
 // Session 23: brand + nav come from tenant config/CMS. `nav` null = the
 // pre-CMS behavior (scroller of all collections); an array replaces it.
@@ -141,6 +142,73 @@ export default function Header({ collections = [], logo = { text1: "Store", text
   const stripItems = Array.isArray(nav)
     ? nav.map((i) => ({ key: i.href + i.label, href: i.href, label: i.label, children: i.children || null }))
     : collections.map((c) => ({ key: c.handle, href: `/collections/${c.handle}`, label: c.title }));
+
+  if (variant === "floating_pill") {
+    return (
+      <header {...docAttr(editing, "doc_header")} data-part="header" data-header-variant="floating_pill" className="sticky top-0 z-30">
+        <Announcement announcement={announcement} editing={editing} />
+        <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-6">
+          <div className="flex items-center justify-between gap-3 rounded-full border border-header-fg/15 bg-header/95 px-4 py-2.5 text-header-fg shadow-md backdrop-blur">
+            <div className="flex items-center gap-2">
+              <HeaderMobileDrawer items={stripItems} />
+              <Wordmark logo={logo} editing={editing} />
+            </div>
+            <nav className="no-scrollbar hidden max-w-xl items-center gap-1 overflow-x-auto md:flex">
+              <Link href="/collections" data-part="header-link" className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-header-muted transition hover:text-header-fg">
+                Shop all
+              </Link>
+              {stripItems.slice(0, 6).map((i) => (
+                <Link key={i.key} href={i.href} data-part="header-link" className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-header-muted transition hover:text-header-fg">
+                  {i.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="flex items-center gap-2">
+              <Link href="/search" aria-label="Search" className="hidden rounded-full border border-header-fg/15 px-3 py-1.5 text-xs font-semibold text-header-muted transition hover:text-header-fg sm:inline-block">
+                Search
+              </Link>
+              <IconLinks />
+            </div>
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  if (variant === "utility_dock") {
+    return (
+      <header {...docAttr(editing, "doc_header")} data-part="header" data-header-variant="utility_dock" className="sticky top-0 z-30 bg-header text-header-fg">
+        <Announcement announcement={announcement} editing={editing} />
+        <div className="border-b border-header-fg/10 bg-header/95">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5 text-xs text-header-muted sm:px-6">
+            <Link href="/collections" data-part="header-link" className="font-medium hover:text-header-fg">
+              All collections
+            </Link>
+            <div className="flex items-center gap-4">
+              <Link href="/wishlist" className="hover:text-header-fg">
+                Wishlist
+              </Link>
+              <Link href="/account" className="hover:text-header-fg">
+                Account
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+          <HeaderMobileDrawer items={stripItems} />
+          <Wordmark logo={logo} editing={editing} />
+          <div className="hidden flex-1 md:block">
+            <SearchBox />
+          </div>
+          <CartButton />
+        </div>
+        <div className="px-4 pb-3 md:hidden">
+          <SearchBox />
+        </div>
+        <NavStrip items={stripItems} />
+      </header>
+    );
+  }
 
   if (variant === "centered") {
     return (

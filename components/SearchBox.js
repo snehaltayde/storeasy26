@@ -100,10 +100,11 @@ export default function SearchBox() {
   }
 
   const term = q.trim();
-  const showRecent = open && term.length < 2 && recent.length > 0;
-  const showPanel = open && (term.length >= 2 || showRecent);
+  const showQuick = open && term.length < 2;
+  const showRecent = showQuick && recent.length > 0;
+  const showPanel = open && (term.length >= 2 || showQuick);
   // the keyboard-navigable rows currently on screen
-  const rows = showRecent ? recent.map((t) => ({ type: "recent", term: t })) : results.map((r) => ({ type: "hit", hit: r }));
+  const rows = showRecent ? recent.map((t) => ({ type: "recent", term: t })) : term.length >= 2 ? results.map((r) => ({ type: "hit", hit: r })) : [];
 
   function onKeyDown(e) {
     if (e.key === "Escape") {
@@ -161,46 +162,76 @@ export default function SearchBox() {
 
       {showPanel && (
         <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-sf-card border border-sf-border-soft bg-sf-surface shadow-xl">
-          {showRecent ? (
+          {showQuick ? (
             <>
-              <p className="flex items-center justify-between px-4 pt-3 text-sf-2xs font-semibold uppercase tracking-wide text-sf-text-faint">
-                Recent searches
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      sessionStorage.removeItem(RECENT_KEY);
-                    } catch { /* blocked storage */ }
-                    setRecent([]);
-                  }}
-                  className="font-medium normal-case tracking-normal text-sf-text-faint hover:text-sf-text-muted"
-                >
-                  Clear
-                </button>
-              </p>
-              <ul className="py-1">
-                {recent.map((t, i) => (
-                  <li key={t}>
+              <div className="border-b border-sf-border-soft px-4 py-3">
+                <p className="mb-2 text-sf-2xs font-semibold uppercase tracking-wide text-sf-text-faint">Explore quickly</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <Link href="/collections" onClick={() => setOpen(false)} className="rounded-full border border-sf-border bg-sf-surface-muted px-3 py-1 text-xs font-medium text-sf-text-body hover:border-sf-border-hover hover:text-sf-text">
+                    All collections
+                  </Link>
+                  <Link href="/search?instock=1" onClick={() => setOpen(false)} className="rounded-full border border-sf-border bg-sf-surface-muted px-3 py-1 text-xs font-medium text-sf-text-body hover:border-sf-border-hover hover:text-sf-text">
+                    In stock
+                  </Link>
+                  <Link href="/search?sort=new" onClick={() => setOpen(false)} className="rounded-full border border-sf-border bg-sf-surface-muted px-3 py-1 text-xs font-medium text-sf-text-body hover:border-sf-border-hover hover:text-sf-text">
+                    New arrivals
+                  </Link>
+                </div>
+              </div>
+              {showRecent ? (
+                <>
+                  <p className="flex items-center justify-between px-4 pt-3 text-sf-2xs font-semibold uppercase tracking-wide text-sf-text-faint">
+                    Recent searches
                     <button
                       type="button"
                       onClick={() => {
-                        setQ(t);
-                        go(t);
+                        try {
+                          sessionStorage.removeItem(RECENT_KEY);
+                        } catch { /* blocked storage */ }
+                        setRecent([]);
                       }}
-                      className={`block w-full px-4 py-2 text-left text-sm text-sf-text-body ${activeCls(i)}`}
+                      className="font-medium normal-case tracking-normal text-sf-text-faint hover:text-sf-text-muted"
                     >
-                      {t}
+                      Clear
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  </p>
+                  <ul className="py-1">
+                    {recent.map((t, i) => (
+                      <li key={t}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQ(t);
+                            go(t);
+                          }}
+                          className={`block w-full px-4 py-2 text-left text-sm text-sf-text-body ${activeCls(i)}`}
+                        >
+                          {t}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </>
           ) : loading && results.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-sf-text-faint">Searching…</p>
           ) : results.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-sf-text-faint">
-              No products match “{term}”.
-            </p>
+            <div className="px-4 py-6 text-center text-sm">
+              <p className="text-sf-text-faint">No products match “{term}”.</p>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setQ("")}
+                  className="rounded-full border border-sf-border px-3 py-1.5 text-sf-text-body hover:bg-sf-surface-muted"
+                >
+                  Clear search
+                </button>
+                <Link href="/collections" onClick={() => setOpen(false)} className="text-sf-accent-text hover:underline">
+                  Browse collections →
+                </Link>
+              </div>
+            </div>
           ) : (
             <>
               <ul className="max-h-[60vh] divide-y divide-sf-surface-muted overflow-y-auto">

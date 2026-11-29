@@ -342,9 +342,28 @@ body {
   animation: save-pop 0.5s ease-out;
 }
 
+@keyframes sf-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+.sf-marquee {
+  display: flex;
+  width: max-content;
+  animation: sf-marquee 28s linear infinite;
+}
+.sf-marquee:hover,
+.sf-marquee:focus-within {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-offer-in,
-  .animate-save-pop {
+  .animate-save-pop,
+  .sf-marquee {
     animation: none;
   }
 }

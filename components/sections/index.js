@@ -10,6 +10,17 @@ import FaqListSection from "./FaqListSection";
 import ProductMainSection from "./ProductMainSection";
 import BundleCardSection from "./BundleCardSection";
 import BundleGridSection from "./BundleGridSection";
+import PromoBarSection from "./PromoBarSection";
+import HeroSliderSection from "./HeroSliderSection";
+import TrustStripSection from "./TrustStripSection";
+import ProductTabsSection from "./ProductTabsSection";
+import EditorialBentoSection from "./EditorialBentoSection";
+import RoutineStepsSection from "./RoutineStepsSection";
+import ComparisonTableSection from "./ComparisonTableSection";
+import HotspotShowcaseSection from "./HotspotShowcaseSection";
+import NewsletterSection from "./NewsletterSection";
+import PressQuotesSection from "./PressQuotesSection";
+import UgcGallerySection from "./UgcGallerySection";
 import FaqSection from "@/components/FaqSection";
 import { cloneElement, isValidElement } from "react";
 import { unfinishedMark, unfinishedTitle, unfinishedHtml } from "@/lib/content/unfinished";
@@ -69,6 +80,18 @@ const COMPONENTS = {
   // P5-BLOCKS (COM-02): bundles on the home page
   bundle_card: BundleCardSection,
   bundle_grid: BundleGridSection,
+  // Release 1.1.0 UI Kit sections
+  promo_bar: PromoBarSection,
+  hero_slider: HeroSliderSection,
+  trust_strip: TrustStripSection,
+  product_tabs: ProductTabsSection,
+  editorial_bento: EditorialBentoSection,
+  routine_steps: RoutineStepsSection,
+  comparison_table: ComparisonTableSection,
+  hotspot_showcase: HotspotShowcaseSection,
+  newsletter: NewsletterSection,
+  press_quotes: PressQuotesSection,
+  ugc_gallery: UgcGallerySection,
 };
 
 // Tests only: a throwaway kind's component, and taking it out again.
@@ -224,6 +247,16 @@ const textFields = {
   faq: (s) => [["title", s.title]],
   bundle_card: (s) => [["title", s.title]],
   bundle_grid: (s) => [["title", s.title]],
+  hero_slider: (s) => [["title", s.title]],
+  trust_strip: (s) => [["title", s.title]],
+  product_tabs: (s) => [["title", s.title]],
+  editorial_bento: (s) => [["title", s.title], ["subtitle", s.subtitle], ["lead_title", s.lead_title]],
+  routine_steps: (s) => [["title", s.title], ["subtitle", s.subtitle]],
+  comparison_table: (s) => [["title", s.title], ["subtitle", s.subtitle]],
+  hotspot_showcase: (s) => [["title", s.title], ["subtitle", s.subtitle]],
+  newsletter: (s) => [["title", s.title], ["subtitle", s.subtitle]],
+  press_quotes: (s) => [["title", s.title]],
+  ugc_gallery: (s) => [["title", s.title], ["subtitle", s.subtitle]],
 };
 const htmlFields = { rich_text: (s) => [["html", s.html]] };
 

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import StoreImage from "@/components/StoreImage";
+import { isOptimizable } from "@/lib/image-src";
 import { linkHref } from "@/lib/registry/settings";
 
 // Small pieces the section components share (P2-SECTIONS).
@@ -53,6 +55,20 @@ export function buttonOf(button) {
 }
 
 export const settingsOf = (section) => (section?.settings && typeof section.settings === "object" && !Array.isArray(section.settings) ? section.settings : {});
+
+export function splitPipeRow(line, minParts = 2) {
+  const raw = typeof line === "string" ? line.trim() : "";
+  if (!raw) return Array(minParts).fill("");
+  const parts = raw.split("|").map((p) => p.trim());
+  while (parts.length < minParts) parts.push("");
+  return parts;
+}
+
+export function SectionImage({ image, className = "object-cover", sizes = "(min-width:768px) 50vw, 100vw", priority = false, fallbackAlt = "" }) {
+  const img = image && typeof image === "object" && image.src ? image : imageOf(image);
+  if (!img) return <MediaFallback alt={fallbackAlt || altOf(image)} className="h-full w-full" />;
+  return <StoreImage src={img.src} alt={img.alt || fallbackAlt} unoptimized={!isOptimizable(img.src)} fill priority={priority} sizes={sizes} className={className} />;
+}
 
 // ---- P3-FRAME: what this request renders (lib/content/resolve.js) -----------------
 //

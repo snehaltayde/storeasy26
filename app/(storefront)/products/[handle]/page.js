@@ -4,7 +4,7 @@ import TrackEvent from "@/components/analytics/TrackEvent";
 import { PdpClassic, PdpEditorial } from "@/components/pdp/PdpLayouts";
 import { getProductByHandle } from "@/lib/repo";
 import { resolvedPdpExtras, resolvedPdpPairs, resolvedProductOverride, resolvedSurfaceTemplateFor, previewEntityRow, productPreviewView } from "@/lib/content/resolve";
-import { productPage } from "@/lib/catalog/effective";
+import { productPage, defaultVariantsByHandles } from "@/lib/catalog/effective";
 import { numericId } from "@/lib/ids";
 import { abs, siteName } from "@/lib/site";
 import { tfetch } from "@/lib/storefront-request";
@@ -128,9 +128,25 @@ export default async function ProductPage({ params }) {
     // P4-OVL07: a founder's preview shows this product's draft instead
     if (draft) {
       const view = await productPreviewView(product.id, draft, { limit: 4 });
-      return { product, pairs: view.pairs, brandName: siteName(), extras, override: view.override, template: view.surface.template };
+      const pvPairs = view.pairs?.products?.length
+        ? {
+            ...view.pairs,
+            products: await defaultVariantsByHandles(view.pairs.products.map((p) => p.handle)).then((m) =>
+              view.pairs.products.map((p) => ({ ...p, defaultVariantId: m.get(p.handle)?.variantId || null })),
+            ),
+          }
+        : view.pairs;
+      return { product, pairs: pvPairs, brandName: siteName(), extras, override: view.override, template: view.surface.template };
     }
-    return { product, pairs, brandName: siteName(), extras, override, template: surface.template };
+    const enrichedPairs = pairs?.products?.length
+      ? {
+          ...pairs,
+          products: await defaultVariantsByHandles(pairs.products.map((p) => p.handle)).then((m) =>
+            pairs.products.map((p) => ({ ...p, defaultVariantId: m.get(p.handle)?.variantId || null })),
+          ),
+        }
+      : pairs;
+    return { product, pairs: enrichedPairs, brandName: siteName(), extras, override, template: surface.template };
   });
   if (!product) notFound();
   const { market } = await tfetch(() => storefrontMarket());

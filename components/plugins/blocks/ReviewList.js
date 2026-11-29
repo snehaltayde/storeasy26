@@ -36,18 +36,29 @@ export function ReviewItems({ reviews = [] }) {
   );
 }
 
-export function Distribution({ distribution = [], count = 0 }) {
+export function Distribution({ distribution = [], count = 0, seeAll = null }) {
   return (
     <ul className="space-y-1.5" aria-label="How many reviews gave each number of stars">
       {distribution.map((d) => {
         const pct = count ? Math.round((d.count / count) * 100) : 0;
-        return (
-          <li key={d.stars} className="flex items-center gap-2 text-xs text-sf-text-muted">
+        const inner = (
+          <>
             <span className="w-14 shrink-0">{d.stars} {d.stars === 1 ? "star" : "stars"}</span>
             <span className="h-2 flex-1 overflow-hidden rounded-full bg-sf-surface-muted" aria-hidden="true">
               <span className="block h-full rounded-full bg-sf-accent" style={{ width: `${pct}%` }} />
             </span>
             <span className="w-8 shrink-0 text-right tabular-nums">{d.count}</span>
+          </>
+        );
+        return (
+          <li key={d.stars} className="text-xs text-sf-text-muted">
+            {seeAll ? (
+              <Link href={`${seeAll}?star=${d.stars}`} className="sf-focus flex items-center gap-2 rounded-sf-2xs hover:text-sf-text">
+                {inner}
+              </Link>
+            ) : (
+              <span className="flex items-center gap-2">{inner}</span>
+            )}
           </li>
         );
       })}
@@ -70,7 +81,7 @@ export default function ReviewList({ average, count = 0, distribution = [], revi
             {count} {count === 1 ? "review" : "reviews"}
           </p>
           <div className="mt-4">
-            <Distribution distribution={distribution} count={count} />
+            <Distribution distribution={distribution} count={count} seeAll={seeAll} />
           </div>
         </div>
         <div>

@@ -179,9 +179,9 @@ export default function ProductPurchase({ product, underPrice = null, underAtc =
                       onClick={() => choose(opt.name, val)}
                       aria-pressed={isSel}
                       title={state === "missing" ? "Not available with the current selection" : state === "soldout" ? "Sold out" : undefined}
-                      className={`rounded-sf-small border px-3.5 py-2 text-sm font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-sf-small border px-3.5 py-2 text-sm font-medium transition ${
                         isSel
-                          ? "border-sf-inverse bg-sf-inverse text-sf-on-inverse"
+                          ? "border-sf-inverse bg-sf-inverse text-sf-on-inverse ring-2 ring-sf-inverse/30 ring-offset-1"
                           : state === "missing"
                             ? "border-dashed border-sf-border bg-sf-surface text-sf-mark line-through hover:border-sf-border-strong"
                             : state === "soldout"
@@ -189,7 +189,8 @@ export default function ProductPurchase({ product, underPrice = null, underAtc =
                               : "border-sf-border bg-sf-surface text-sf-text-body hover:border-sf-border-hover"
                       }`}
                     >
-                      {val}
+                      {isSel ? <span aria-hidden="true" className="text-xs">✓</span> : null}
+                      <span>{val}</span>
                     </button>
                   );
                 })}

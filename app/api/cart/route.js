@@ -10,6 +10,7 @@ import {
   createCart,
   addItem,
   addItems,
+  quickAddByHandle,
   setItemQty,
   removeItem,
   setCoupon,
@@ -95,6 +96,11 @@ export const POST = storefrontHandler(async (request) => {
       case "add_many":
         await addItems(id, body.items, { requireAvailable: Boolean(body.requireAvailable) });
         break;
+      case "add_handle": {
+        const qa = await quickAddByHandle(id, String(body.handle || ""), body.quantity ?? 1, { market: requestMarket(request).market });
+        if (!qa.added) return respond({ ...(await getCart(id)), needsVariantSelection: true, handle: String(body.handle || "") });
+        break;
+      }
       case "setQty":
         await setItemQty(id, body.variantId, body.quantity);
         break;

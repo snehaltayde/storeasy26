@@ -5,6 +5,8 @@ import WishlistButton from "@/components/WishlistButton";
 import ProductCard from "@/components/ProductCard";
 import { sanitizeHtml } from "@/lib/sanitize";
 import PluginSlot from "@/components/plugins/PluginSlot";
+import PdpTabs from "./PdpTabs";
+import FrequentlyBoughtTogether from "./FrequentlyBoughtTogether";
 
 // PDP template variants (S56 / audit slices 3-4): materially different
 // LAYOUTS over the SAME functional components — ProductPurchase (variants,
@@ -29,44 +31,12 @@ function VendorBadge({ product, override, center = false }) {
   );
 }
 
-function DetailsBlock({ product }) {
-  if (product.description_html) {
-    return (
-      <div className="mt-8 border-t border-sf-border-soft pt-8">
-        <h2 className="mb-3 text-lg font-bold">Details</h2>
-        {/* Merchant-authored HTML from the store's own Shopify catalog —
-            allowlist-sanitized (S35): a compromised catalog must not XSS shoppers. */}
-        <div className="rte" dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.description_html) }} />
-      </div>
-    );
-  }
-  if (product.description) {
-    return (
-      <div className="mt-8 border-t border-sf-border-soft pt-8">
-        <h2 className="mb-3 text-lg font-bold">Details</h2>
-        <p className="whitespace-pre-line text-sf-text-body">{product.description}</p>
-      </div>
-    );
-  }
-  return null;
-}
-
-function Accordions({ override, extras }) {
-  if (!(override?.modules?.length > 0 || extras?.length > 0)) return null;
-  return (
-    // data-sec: S59 surface designer click-target (PreviewBridge select)
-    <div data-sec="pdp-modules" className="mt-6 divide-y divide-sf-border-soft border-t border-sf-border-soft">
-      {[...(override?.modules || []), ...(extras || [])].map((x) => (
-        <details key={x.title} className="group py-3">
-          <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-sf-text-soft [&::-webkit-details-marker]:hidden">
-            {x.title}
-            <span className="text-sf-text-faint transition group-open:rotate-45">+</span>
-          </summary>
-          <div className="rte mt-2 text-sm text-sf-text-muted" dangerouslySetInnerHTML={{ __html: x.html }} />
-        </details>
-      ))}
-    </div>
-  );
+function ProductTabsBlock({ product, override, extras }) {
+  const descriptionHtml = product.description_html ? sanitizeHtml(product.description_html) : null;
+  const descriptionText = !descriptionHtml && product.description ? product.description : null;
+  const accordionItems = [...(override?.modules || []), ...(extras || [])];
+  if (!descriptionHtml && !descriptionText && !accordionItems.length) return null;
+  return <PdpTabs descriptionHtml={descriptionHtml} descriptionText={descriptionText} accordionItems={accordionItems} />;
 }
 
 export function PairsSection({ pairs }) {
@@ -113,8 +83,8 @@ export function PdpClassic({ product, override, extras, pairs }) {
             <WishlistButton handle={product.handle} />
           </div>
 
-          <DetailsBlock product={product} />
-          <Accordions override={override} extras={extras} />
+          <ProductTabsBlock product={product} override={override} extras={extras} />
+          <FrequentlyBoughtTogether primaryProduct={product} pairProducts={pairs?.products || []} />
           <BelowFold product={product} />
         </div>
       </div>
@@ -145,8 +115,8 @@ export function PdpEditorial({ product, override, extras, pairs }) {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <DetailsBlock product={product} />
-          <Accordions override={override} extras={extras} />
+          <ProductTabsBlock product={product} override={override} extras={extras} />
+          <FrequentlyBoughtTogether primaryProduct={product} pairProducts={pairs?.products || []} />
           <BelowFold product={product} />
           {product.images?.length > 1 ? (
             <div className="mt-10 grid grid-cols-2 gap-4">

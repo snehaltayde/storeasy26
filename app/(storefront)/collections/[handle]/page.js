@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProductGrid from "@/components/ProductGrid";
 import CollectionControls from "@/components/CollectionControls";
+import Pagination from "@/components/Pagination";
 import TrackEvent from "@/components/analytics/TrackEvent";
 import { getCollectionByHandle, getProductsInCollection, getCollectionTypeFacets, COLLECTION_SORTS } from "@/lib/repo";
+import { facetSearchDb, PER_PAGE as FACET_PAGE_SIZE } from "@/lib/catalog/facets";
 import { numericId } from "@/lib/ids";
 import { abs } from "@/lib/site";
 import { tfetch } from "@/lib/storefront-request";
@@ -14,20 +16,32 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 48;
 const pageNum = (sp) => Math.max(1, Number(sp?.page) || 1);
+const moneyBound = (v) => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v.trim()) : null);
+const PRICE_PRESETS = [
+  { label: "Under 500", min: null, max: 500 },
+  { label: "500 to 1,500", min: 500, max: 1500 },
+  { label: "1,500+", min: 1500, max: null },
+];
 
-// S38 (SF03): sort + filters are URL-backed (?sort=&type=&instock=1&page=) so
-// back/forward, reload and shared links restore the exact view.
+// S38 (SF03): sort + filters are URL-backed (?sort=&type=&instock=1&vendor=&min=&max=&page=)
 function readParams(sp) {
   const sort = COLLECTION_SORTS.includes(sp?.sort) ? sp.sort : "featured";
   const type = typeof sp?.type === "string" ? sp.type.slice(0, 80) : "";
+  const vendor = typeof sp?.vendor === "string" ? sp.vendor.slice(0, 80) : "";
+  let min = moneyBound(sp?.min);
+  let max = moneyBound(sp?.max);
+  if (min != null && max != null && min > max) [min, max] = [max, min];
   const inStock = sp?.instock === "1";
-  return { sort, type, inStock };
+  return { sort, type, vendor, min, max, inStock };
 }
 
-const qs = (handle, { sort, type, inStock, page }) => {
+const qs = (handle, { sort, type, vendor, min, max, inStock, page }) => {
   const p = new URLSearchParams();
   if (sort && sort !== "featured") p.set("sort", sort);
   if (type) p.set("type", type);
+  if (vendor) p.set("vendor", vendor);
+  if (min != null) p.set("min", String(min));
+  if (max != null) p.set("max", String(max));
   if (inStock) p.set("instock", "1");
   if (page && page > 1) p.set("page", String(page));
   const s = p.toString();
@@ -57,31 +71,62 @@ export default async function CollectionPage({ params, searchParams }) {
   const collection = await tfetch(() => getCollectionByHandle(handle));
   if (!collection) notFound();
 
-  const { products, total, facets, template } = await tfetch(async () => {
+  const usesMultiFacet = Boolean(filters.vendor || filters.min != null || filters.max != null);
+  const pageSize = usesMultiFacet ? FACET_PAGE_SIZE : PAGE_SIZE;
+
+  const { products, total, facets, vendorFacets, template } = await tfetch(async () => {
     // S53 (0B-2): pin order is release-gated — the resolver supplies the
     // frozen pins in live mode, the draft table in preview/pre-publish.
     const { resolvedCollectionPins, resolvedSurfaceTemplateFor, previewEntityRow, collectionPreviewView } = await import("@/lib/content/resolve");
-    // S57: this collection's explicit assignment wins over the family default
-    // P4-OVL07 (PV-03, plan decision 14): on a documents store both come from
-    // the collection's live row; in a founder's documents preview, from this
-    // collection's saved draft instead (this page only; previewEntityRow is
-    // null for everyone else).
     const draft = await previewEntityRow("collection_content", collection.id);
     const [pins, surface] = draft
       ? await collectionPreviewView(handle, collection.id, draft).then((v) => [v.pins, v.surface])
       : await Promise.all([resolvedCollectionPins(handle), resolvedSurfaceTemplateFor("collection", collection.id)]);
+    if (usesMultiFacet) {
+      const fRes = await facetSearchDb({
+        q: "",
+        types: filters.type ? [filters.type] : [],
+        vendors: filters.vendor ? [filters.vendor] : [],
+        options: [],
+        min: filters.min,
+        max: filters.max,
+        instock: filters.inStock,
+        sort: filters.sort === "featured" ? "relevance" : filters.sort,
+        page,
+        collectionHandle: handle,
+      });
+      return {
+        products: (fRes.hits || []).map((h) => ({
+          id: h.handle,
+          handle: h.handle,
+          title: h.title,
+          display_type: h.type || null,
+          price_min: h.price,
+          price_max: h.price,
+          compare_at_min: null,
+          currency: h.currency || "INR",
+          available: Boolean(h.available),
+          featured_image: h.image || null,
+          featured_image_alt: h.title,
+        })),
+        total: fRes.found,
+        facets: (fRes.counts?.type || []).map((t) => ({ type: t.value, count: t.count })),
+        vendorFacets: (fRes.counts?.vendor || []).map((v) => ({ vendor: v.value, count: v.count })),
+        template: surface.template,
+      };
+    }
     const [{ products, total }, facets] = await Promise.all([
       getProductsInCollection(handle, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, ...filters, pins }),
       getCollectionTypeFacets(handle),
     ]);
-    return { products, total, facets, template: surface.template };
+    return { products, total, facets, vendorFacets: [], template: surface.template };
   });
   // Phase 8 line 5: the live collection offers' titles (never their targets);
   // a failed read shows no note rather than failing the page
   const offerTitles = await tfetch(() => collectionOfferTitles(handle)).catch(() => []);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   if (page > totalPages && total > 0) notFound();
-  const filtered = Boolean(filters.type || filters.inStock || filters.sort !== "featured");
+  const filtered = Boolean(filters.type || filters.vendor || filters.min != null || filters.max != null || filters.inStock || filters.sort !== "featured");
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -148,13 +193,56 @@ export default async function CollectionPage({ params, searchParams }) {
             In stock
           </Link>
         );
+        const priceChips = PRICE_PRESETS.map((pr) => {
+          const active = filters.min === pr.min && filters.max === pr.max;
+          return (
+            <Link
+              key={pr.label}
+              href={qs(handle, { ...filters, min: active ? null : pr.min, max: active ? null : pr.max })}
+              aria-pressed={active}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                active ? "border-sf-inverse bg-sf-inverse text-sf-on-inverse" : "border-sf-border bg-sf-surface text-sf-text-body hover:border-sf-border-hover"
+              }`}
+            >
+              {pr.label}
+            </Link>
+          );
+        });
+        const vendorChips =
+          vendorFacets.length > 1
+            ? vendorFacets.slice(0, 6).map((vf) => {
+                const active = filters.vendor === vf.vendor;
+                return (
+                  <Link
+                    key={vf.vendor}
+                    href={qs(handle, { ...filters, vendor: active ? "" : vf.vendor })}
+                    aria-pressed={active}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                      active ? "border-sf-inverse bg-sf-inverse text-sf-on-inverse" : "border-sf-border bg-sf-surface text-sf-text-body hover:border-sf-border-hover"
+                    }`}
+                  >
+                    {vf.vendor} <span className={active ? "text-sf-on-inverse-muted" : "text-sf-text-faint"}>{vf.count}</span>
+                  </Link>
+                );
+              })
+            : null;
         const clearLink = filtered && (
           <Link href={`/collections/${handle}`} className="text-sm font-medium text-sf-accent-text hover:underline">
             Clear all
           </Link>
         );
         const controls = (
-          <CollectionControls basePath={`/collections/${handle}`} params={{ ...(filters.type ? { type: filters.type } : {}), ...(filters.inStock ? { instock: "1" } : {}) }} sort={filters.sort} />
+          <CollectionControls
+            basePath={`/collections/${handle}`}
+            params={{
+              ...(filters.type ? { type: filters.type } : {}),
+              ...(filters.vendor ? { vendor: filters.vendor } : {}),
+              ...(filters.min != null ? { min: String(filters.min) } : {}),
+              ...(filters.max != null ? { max: String(filters.max) } : {}),
+              ...(filters.inStock ? { instock: "1" } : {}),
+            }}
+            sort={filters.sort}
+          />
         );
         const grid =
           products.length === 0 ? (
@@ -181,6 +269,14 @@ export default async function CollectionPage({ params, searchParams }) {
                   {facets.length > 1 && facets.map(facetChip)}
                   {inStockChip}
                 </div>
+                <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-sf-text-faint">Price</p>
+                <div className="flex flex-wrap gap-1.5 lg:flex-col lg:items-start">{priceChips}</div>
+                {vendorChips ? (
+                  <>
+                    <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-sf-text-faint">Brand</p>
+                    <div className="flex flex-wrap gap-1.5 lg:flex-col lg:items-start">{vendorChips}</div>
+                  </>
+                ) : null}
                 <div className="mt-4 flex flex-wrap items-center gap-3 lg:flex-col lg:items-start">
                   {controls}
                   {clearLink}
@@ -196,6 +292,8 @@ export default async function CollectionPage({ params, searchParams }) {
             <div className="mt-6 flex flex-wrap items-center gap-2">
               {facets.length > 1 && facets.map(facetChip)}
               {inStockChip}
+              {priceChips}
+              {vendorChips}
               <span className="ml-auto flex items-center gap-3">
                 {clearLink}
                 {controls}
@@ -206,29 +304,7 @@ export default async function CollectionPage({ params, searchParams }) {
         );
       })()}
 
-      {totalPages > 1 && (
-        <nav className="mt-10 flex items-center justify-center gap-2" aria-label="Pagination">
-          {page > 1 && (
-            <Link
-              href={qs(handle, { ...filters, page: page - 1 })}
-              className="rounded-sf-control border border-sf-border-strong px-4 py-2 text-sm font-semibold hover:bg-sf-surface-muted"
-            >
-              ← Previous
-            </Link>
-          )}
-          <span className="px-2 text-sm text-sf-text-subtle">
-            {page} / {totalPages}
-          </span>
-          {page < totalPages && (
-            <Link
-              href={qs(handle, { ...filters, page: page + 1 })}
-              className="rounded-sf-control border border-sf-border-strong px-4 py-2 text-sm font-semibold hover:bg-sf-surface-muted"
-            >
-              Next →
-            </Link>
-          )}
-        </nav>
-      )}
+      <Pagination page={page} totalPages={totalPages} hrefFor={(p) => qs(handle, { ...filters, page: p })} variant={template === "sidebar" ? "numbered" : "numbered"} />
 
       <script
         type="application/ld+json"

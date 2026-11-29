@@ -13,6 +13,7 @@ import { LIVE_ARCHIVED, lookName, sameLook, shortDate } from "@/components/admin
 import { ApplyThemeDialog } from "@/components/admin/themes/ApplyThemeDialog";
 import { ThemeDraftBar } from "@/components/admin/themes/ThemeDraftBar";
 import { FlagshipCards } from "@/components/admin/themes/FlagshipCards";
+import { UiKitStyleGallery } from "@/components/admin/themes/UiKitStyleGallery";
 
 // /admin/themes (Phase 5 line 1): the built-in looks (Pulse, Glow) and the
 // store's uploaded themes, with an Installed / Archived filter (a link, so it
@@ -23,7 +24,7 @@ import { FlagshipCards } from "@/components/admin/themes/FlagshipCards";
 // Phase 7 line 1: "Storeasy themes" (flagships) come first; the table lists
 // uploads only (packages also holds installed flagship rows, for the names).
 //   installed: on the Archived view, the installed rows (for the look names)
-export function ThemeLibrary({ builtins, flagships = [], packages, installed = null, archived, state = null, role = null }) {
+export function ThemeLibrary({ builtins, flagships = [], uiKitStyles = [], packages, installed = null, archived, state = null, role = null }) {
   const named = [...packages, ...(installed || [])];
   const names = { live: lookName(state?.live, builtins, named), draft: lookName(state?.draft, builtins, named) };
   const uploads = packages.filter((p) => p.source !== "storeasy");
@@ -59,6 +60,7 @@ export function ThemeLibrary({ builtins, flagships = [], packages, installed = n
       ) : null}
       <ThemeDraftBar state={state} names={names} role={role} />
       {archived ? null : <FlagshipCards flagships={flagships} role={role} revision={state?.design?.revision ?? null} />}
+      {archived ? null : <UiKitStyleGallery styles={uiKitStyles} role={role} revision={state?.design?.revision ?? null} />}
       <section className="space-y-3" aria-labelledby="builtin-looks">
         <h2 id="builtin-looks" className="text-lg font-semibold">
           Built-in looks

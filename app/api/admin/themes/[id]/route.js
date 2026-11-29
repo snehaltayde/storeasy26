@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { tenantHandler } from "@/lib/tenant-request";
-import { applyFlagship, applyPackage, archivePackage, getPackage, packageFile, themeErrorAnswer } from "@/lib/themes/packages";
+import { applyFlagship, applyPackage, applyUiKitStyle, archivePackage, getPackage, packageFile, themeErrorAnswer } from "@/lib/themes/packages";
 import { isFlagshipSlug } from "@/lib/themes/flagships";
+import { isUiKitSlug } from "@/lib/themes/ui-kit-styles";
 import { validationBody } from "@/lib/cms/issues";
 
 // One uploaded theme (Phase 5 line 1). [id] is thm_ + 16 hex, or (Phase 7
@@ -68,7 +69,12 @@ export const POST = tenantHandler(async (request, { params }) => {
       const Docs = await import("@/lib/documents/service");
       const key = String(id || "");
       const opts = { ...apply, actor: auth.actor, documents: Docs };
-      return NextResponse.json({ ok: true, applied: isFlagshipSlug(key) ? await applyFlagship(key, opts) : await applyPackage(key, opts) });
+      const applied = isFlagshipSlug(key)
+        ? await applyFlagship(key, opts)
+        : isUiKitSlug(key)
+          ? await applyUiKitStyle(key, opts)
+          : await applyPackage(key, opts);
+      return NextResponse.json({ ok: true, applied });
     } catch (e) {
       if (e?.issues) return NextResponse.json(validationBody(e.issues), { status: 422 });
       if (e?.expose && e.status >= 400 && e.status < 500) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });

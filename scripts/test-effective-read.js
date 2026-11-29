@@ -236,6 +236,8 @@ async function productPageModule(tn) {
     "@/components/plugins/PluginSlot": nothing, // Phase 4 line 2: an async server component
     "@/components/ProductCard": ProductCard,
     "@/lib/sanitize": sanitize,
+    "./PdpTabs": await loadComponent("components/pdp/PdpTabs.js", {}),
+    "./FrequentlyBoughtTogether": nothing,
   });
   return loadComponent("app/(storefront)/products/[handle]/page.js", {
     "next/link": Link,

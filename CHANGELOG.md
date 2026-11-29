@@ -4,6 +4,27 @@ Format (as WooCommerce does): newest version first. Each line starts with one ta
 Add (new feature), Fix (bug fix), Tweak (change to existing behaviour), Update (pricing, content, dependencies), Dev (developer or ops change), Security.
 Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tweaks alone are a PATCH bump.
 
+= 1.1.0 - 2026-11-30 =
+
+Storeasy UI Kit integration: 20 signature style archetypes, 11 reusable high-converting sections, 2 multi-layout section upgrades, and full storefront conversion UX upgrades.
+
+* Add - Style Systems (Category 00): Added all 20 Storeasy UI Kit signature style archetypes (`cloud-canvas` through `archival-folio`, light & dark modes) in Edge-safe `lib/themes/ui-kit-styles.js`, wired into `lib/themes/packages.js`, `/admin/themes`, `/api/admin/themes/[id]`, and `components/admin/themes/UiKitStyleGallery.js` with Light/Dark filtering and 1-click draft application.
+* Add - Storefront Sections (Categories 02, 03, 06, 07a–07d): Registered and built 11 reusable section kinds in `lib/registry/sections.js`, `lib/registry/token-usage.js`, and `components/sections/`: `promo_bar` (marquee/static/countdown), `hero_slider` (autoplay carousel + controls), `trust_strip` (cards/minimal/ticker), `product_tabs` (lazy-bound category tabs + Quick Add), `editorial_bento`, `routine_steps`, `comparison_table`, `hotspot_showcase` (interactive pinned lookbook), `newsletter` (inline/card/banner wired to `/api/contact`), `press_quotes`, and `ugc_gallery` (lightbox preview). Added `.sf-marquee` with reduced-motion support in `app/globals.css`, `getProductsByHandles` in `lib/repo.js`, and lazy `collections_products` + `products_by_handles` sources in `lib/registry/sources.js` & `lib/cms/section-data.js`.
+* Add - Section Layout Variants (Category 02, 06): Upgraded `hero` (`default`, `split`, `spotlight`, `editorial`) and `collections` (`grid`, `bento`, `split`, `avatars`, `rail`, `editorial_index`, `triptych`, `masonry`) with optional `layout` choices while keeping default renders unchanged.
+* Add - Conversion Storefront UX (Categories 01, 04, 05, 07e, 08, 09, 10, 11, 11a, 11b):
+  - Header & Footer Chrome (`components/Header.js`, `components/Footer.js`, `components/HeaderMobileDrawer.js`, `TEMPLATE_CHOICES`): added `floating_pill` and `utility_dock` headers + `wordmark` and `split` footers while keeping `standard`/`centered` and `columns`/`minimal` byte-identical.
+  - Product Quick Add (`components/ProductCard.js`, `components/ProductCardQuickAdd.js`, `CartContext`, `/api/cart` `add_handle`, `lib/catalog/effective.js` `defaultVariantForHandle`): added opt-in 1-click card Quick Add with automatic multi-variant fallback.
+  - Predictive Search (`components/SearchBox.js`): added empty-focus quick discovery pills and zero-result recovery actions.
+  - PDP Conversion (`components/pdp/PdpTabs.js`, `FrequentlyBoughtTogether.js`, `PdpLayouts.js`, `ProductPurchase.js`): added accessible ARIA PDP tabs, Frequently Bought Together bundle builder with multi-add checkout, and selected swatch check/ring feedback.
+  - Reviews Histogram (`components/reviews/ReviewsHistogram.js`, `ReviewList.js`, `reviews/page.js`, `lib/reviews/store.js`): added interactive `?star=1..5` rating filter breakdown links.
+  - Cart One-Click Coupons (`lib/cart.js`, `components/cart/CartDrawer.js`): surfaced safe active coupon chips in the cart drawer with 1-click apply and enlarged mobile tap steppers.
+  - Collections & Pagination (`components/Pagination.js`, `lib/catalog/facets.js`, `collections/[handle]/page.js`): added `collectionHandle` multi-facet filtering (type, brand, price presets, stock) and reusable URL-backed pagination (`numbered`, `load_more_progress`, `editorial_counter`).
+* Dev - Added `scripts/test-ui-kit-sections.js` (`pnpm test:ui-kit-sections`) covering the 20 UI Kit style packages, all 11 new sections, hero/collections layout variants, lazy data sources, and SSR conversion components.
+
+**Not Yet Upgraded / Deferred (Operator Action Required Post-Release)**
+* Data - Full India Post PIN code dataset (`data/in-pincodes.json` built by `scripts/build-pincodes.js`): still requires manual CSV download from data.gov.in by the repository owner and running `node scripts/build-pincodes.js` locally before committing the full JSON lookup index (PIN delivery estimation continues using the existing metro/tier fallback dataset in the interim).
+* Ops - Live Cloud Rollout: push local `main` commits (`1.0.3` and `1.1.0`) to trigger Vercel deployment, run tenant migrations `0037`–`0043` across existing Turso store databases (`pnpm tenant:migrate`), and run optional Typesense catalog reindex (`pnpm sync:search`) if `TYPESENSE_HOST` is configured.
+
 = 1.0.3 - 2026-11-30 =
 
 Production security, database compatibility, service worker, AI provider, and checkout hardening hotfixes.

@@ -113,6 +113,56 @@ function HeroSection({ section, ctx = {}, attrs = {} }) {
     </>
   );
 
+  const layout = typeof section?.settings?.layout === "string" ? section.settings.layout : "default";
+
+  if (layout === "split") {
+    return (
+      <section data-sec="hero" data-hero-layout="split" {...attrs} data-part="hero" className="relative overflow-hidden bg-hero text-hero-fg">
+        <div className="mx-auto grid max-w-7xl items-stretch md:grid-cols-2">
+          <div className="flex flex-col justify-center px-4 py-14 sm:px-8 sm:py-20 lg:px-12">{words}</div>
+          <div data-hero-image="" className="relative min-h-[280px] overflow-hidden bg-gradient-to-br from-sf-media-from to-sf-media-to sm:min-h-[380px]">
+            {image ? (
+              <StoreImage src={image.media} alt={image.alt} unoptimized={!isOptimizable(image.media)} fill priority sizes="(min-width:768px) 50vw, 100vw" className="object-cover" />
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (layout === "spotlight") {
+    return (
+      <section data-sec="hero" data-hero-layout="spotlight" {...attrs} data-part="hero" className="relative overflow-hidden bg-hero text-hero-fg">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-96 w-96 -translate-x-1/2 rounded-full bg-sf-hero-glow/25 blur-3xl" />
+        <div className="relative mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 sm:py-24">
+          <div className="mx-auto flex flex-col items-center [&_.mt-8]:justify-center [&_.max-w-3xl]:mx-auto [&_.max-w-xl]:mx-auto">{words}</div>
+          {image ? (
+            <div data-hero-image="" className="relative mt-10 aspect-[16/7] overflow-hidden rounded-sf-card border border-hero-fg/10 bg-gradient-to-br from-sf-media-from to-sf-media-to">
+              <StoreImage src={image.media} alt={image.alt} unoptimized={!isOptimizable(image.media)} fill priority sizes="(min-width:1024px) 1024px, 100vw" className="object-cover" />
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  if (layout === "editorial") {
+    return (
+      <section data-sec="hero" data-hero-layout="editorial" {...attrs} data-part="hero" className="relative overflow-hidden border-b border-sf-border bg-hero text-hero-fg">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="border-l-2 border-sf-hero-accent pl-5 lg:col-span-7">{words}</div>
+            <div data-hero-image="" className="relative aspect-[4/5] overflow-hidden rounded-sf-card bg-gradient-to-br from-sf-media-from to-sf-media-to lg:col-span-5">
+              {image ? (
+                <StoreImage src={image.media} alt={image.alt} unoptimized={!isOptimizable(image.media)} fill priority sizes="(min-width:1024px) 40vw, 100vw" className="object-cover" />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section data-sec="hero" {...attrs} data-part="hero" className="relative overflow-hidden bg-hero text-hero-fg">
       <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-sf-hero-glow/20 blur-3xl" />

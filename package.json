@@ -1,6 +1,6 @@
 {
   "name": "storeasy26",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -202,6 +202,7 @@
     "test:no-legacy-ui": "node scripts/test-no-legacy-ui.js",
     "test:flagship-themes": "node scripts/test-flagship-themes.js",
     "test:audit-hotfixes": "node scripts/test-audit-hotfixes.js",
+    "test:ui-kit-sections": "node scripts/test-ui-kit-sections.js",
     "seed:design": "node scripts/dev-design.js seed",
     "dev:design": "node scripts/dev-design.js",
     "seed:roles": "node scripts/dev-roles.js seed",

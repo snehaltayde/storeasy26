@@ -93,6 +93,14 @@ export function CartProvider({ children, initialCart }) {
   const removeItem = useCallback((variantId) => mutate({ action: "remove", variantId }), [mutate]);
   const setCoupon = useCallback((coupon) => mutate({ action: "setCoupon", coupon }), [mutate]);
   const clear = useCallback(() => mutate({ action: "clear" }), [mutate]);
+  const quickAddHandle = useCallback(
+    async (handle, quantity = 1) => {
+      const next = await mutate({ action: "add_handle", handle, quantity }, { openDrawer: false });
+      if (next && !next.needsVariantSelection) setOpen(true);
+      return next;
+    },
+    [mutate],
+  );
 
   const value = {
     items: cart.items,
@@ -100,6 +108,7 @@ export function CartProvider({ children, initialCart }) {
     subtotal: cart.subtotal,
     currency: cart.currency,
     coupon: cart.coupon,
+    publicCoupons: cart.publicCoupons || [],
     appliedOffers: cart.appliedOffers || [],
     gifts: cart.gifts || [],
     discountTotal: cart.discountTotal || 0,
@@ -118,12 +127,17 @@ export function CartProvider({ children, initialCart }) {
     pending,
     addItem,
     addItems,
+    quickAddHandle,
     setQty,
     removeItem,
     setCoupon,
     clear,
   };
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}
+
+export function useOptionalCart() {
+  return useContext(CartContext);
 }
 
 export function useCart() {

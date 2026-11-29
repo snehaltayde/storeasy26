@@ -368,6 +368,13 @@ await t("every registered kind's root element carries data-section-id and data-s
     // P5-BLOCKS: a bundle that shows
     bundle_card: { bundle: worstBundle("bun-root", "available") },
     bundle_grid: { bundles: [worstBundle("bun-root", "available")] },
+    // Release 1.1.0: data-bound UI Kit sections when bound
+    product_tabs: {
+      tabs: [{ handle: "serums", title: "Serums", products: [{ handle: "p1", title: "P1", price_min: 1, price_max: 1, currency: "INR", available: true }] }],
+    },
+    hotspot_showcase: {
+      products: [{ handle: "p1", title: "P1", price_min: 1, price_max: 1, currency: "INR", available: true }],
+    },
   };
   const ctxFor = (kind) => ({ surface: "home", secKey: `sec_${kind}`, ...(kind === "product_main" ? { productMain: React.createElement("p", null, "buy") } : {}) });
   for (const kind of Reg.sectionKinds()) {
