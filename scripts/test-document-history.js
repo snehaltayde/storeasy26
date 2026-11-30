@@ -53,7 +53,7 @@ const { SHAPES } = await import("../lib/admin/documents-api-shapes.js");
 const R = await import("../lib/registry/index.js");
 const H = await import("../components/admin/history/historyModel.js");
 const { mapResponse } = await import("../components/admin/editor/documentsApi.js");
-const { STORE_CALL_READS } = await import("../components/admin/editor/editorModel.js");
+const { STORE_CALL_READS, createStoreCall } = await import("../components/admin/editor/editorModel.js");
 
 let pass = 0;
 let fail = 0;
@@ -518,6 +518,23 @@ await t("rendered states: empty, loading (skeleton), error (Banner + Try again, 
   const same = html({ list: LIST, rows: ROWS, selectedKey: ROWS[0].key, compare: H.compareViewOf({ ok: true, data: { ok: true, base: "draft", same: true, rows: [] } }) });
   ok(same.includes("Same as your draft."), "same");
   ok(html({ list: LIST, rows: ROWS, selectedKey: ROWS[0].key, compare: { status: "loading" } }).includes("animate-pulse") || html({ list: LIST, rows: ROWS, selectedKey: ROWS[0].key, compare: { status: "loading" } }).includes("skeleton"), "compare loading skeleton");
+});
+
+await t("compare goes through the editor's store: edits waiting for their autosave are saved first, so 'Same as your draft.' is about the draft on screen", async () => {
+  const order = [];
+  let flushOk = true;
+  const store = { readOnly: false, getState: () => ({ id: "doc_home" }), beforeNavigate: async () => (order.push("flush"), flushOk ? { ok: true } : { ok: false, code: "NOT_SAVED", message: "Not saved yet." }) };
+  const api = { call: async (op, args) => (order.push(`${op}:${args.id}`), { ok: true, data: { ok: true, base: "draft", same: true, rows: [] } }) };
+  const call = createStoreCall({ api, getStore: () => store });
+  eq((await call("compareVersion", { id: "doc_home", versionId: "ver_1", base: "draft" })).ok, true, "answered:");
+  eq(order, ["flush", "compareVersion:doc_home"], "flushed, then compared:");
+  order.length = 0;
+  await call("compareVersion", { id: "doc_other", versionId: "ver_1" });
+  eq(order, ["compareVersion:doc_other"], "another document: no flush:");
+  order.length = 0;
+  flushOk = false;
+  const r = await call("compareVersion", { id: "doc_home", versionId: "ver_1" });
+  eq([r.error, order], [true, ["flush"]], "a save that failed: no compare of a stale draft:");
 });
 
 await t("the Studio's History follows the open document, and doc_design when the Design tab is the rail's base", () => {

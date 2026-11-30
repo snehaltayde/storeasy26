@@ -333,6 +333,14 @@ export function createStoreCall({ api, getStore, getPinned = () => null, onRepla
         if (e) return e;
         return { ok: true, data: { document: storeDocument(store.getState()) } };
       }
+      // Phase 10 line 2: History's compare describes the draft on screen, so
+      // edits still waiting for their autosave are saved first
+      case "compareVersion": {
+        if (!mine) break;
+        const e = await flushed(store);
+        if (e) return e;
+        break;
+      }
       case "saveDraft": {
         if (!mine) break;
         const e = await flushed(store);
