@@ -157,6 +157,7 @@ The cart drawer's nudges are part of the cart read: `getCart` (`lib/cart.js`) ca
 ## Event flow
 
 - **Every merchant or operator write** → an `audit_log` row (control plane) via `lib/platform/audit.js`.
+- **Publish in place and History** (Phase 10): every editor (Studio, Editor, Themes) publishes, schedules, undoes and takes offline its own documents; `/admin/releases` redirects to the Dashboard Publishing card. **Publish later** writes `document_schedules` rows (0045) and one control-plane `document_schedule` job per set; the run re-checks the scheduler's `storefront.publish`, publishes only if the draft hash is unchanged (else `stale`), claims `pending → running` with `claimed_at`, and recovers a crashed or 5xx run after the job lease by checking `publish_log` for `scheduled` rows. **History** lists `document_versions` plus publish-log events, compares a version with the draft or live (`compareVersion`), and restores as a draft only (`restoreVersion`).
 - **Publish** (`lib/documents/publish.js`) → one batch writes the new release, the live pointer, `publish_log`, live content rows and `search_outbox` rows; after commit it writes `config.theme_pin` best effort and kicks a `search_reindex` job.
 - **Checkout** → order + `order_events`; a `shopify_push` job creates the Shopify draft order; `payment_confirm` jobs reconcile Razorpay.
 - **Shopper actions** → `events` rows (and Meta CAPI forwarding via `forward_event` jobs).
@@ -171,6 +172,7 @@ All background work is the durable `jobs` table (control plane), run by `runDueJ
 |---|---|---|
 | `catalog_sync` | Operator or founder "Refresh from Shopify", webhooks | Store catalog tables in slices; after a complete sync it may run the first-store generator |
 | `search_reindex` | Publish, sync | Typesense from `search_outbox` |
+| `document_schedule` | Publish later | One scheduled publish set; stale if the draft changed, failed if the scheduler lost `storefront.publish` |
 | `shopify_push` | New order | Shopify draft order (allowlisted call) |
 | `payment_confirm` | Razorpay | Order payment state |
 | `webhook_apply`, `billing_apply` | Webhooks | Catalog, order and billing state |

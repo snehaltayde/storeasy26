@@ -4,6 +4,15 @@ Format (as WooCommerce does): newest version first. Each line starts with one ta
 Add (new feature), Fix (bug fix), Tweak (change to existing behaviour), Update (pricing, content, dependencies), Dev (developer or ops change), Security.
 Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tweaks alone are a PATCH bump.
 
+= 1.2.0 - 2026-11-30 =
+
+* Add - Store console: publish where you edit. Pages, the home page, legal pages, the store design, product content and collection content each have Publish, Publish later (schedule), Cancel schedule, Undo last publish and Take offline in their own editor, with one status label everywhere (Live, Changes not published, Not published yet, Offline, Scheduled for…).
+* Add - Store console: a History tab on every page, product, collection and the design, like WordPress revisions: every published version and automatic save with who and when, publish events, a plain-words compare with your draft or the live version, and Restore as draft (nothing changes for shoppers until you publish). Support can read history; staff can restore drafts.
+* Add - Dashboard: a Publishing card listing what's waiting to publish, what's scheduled (with "Needs you" for schedules that didn't go live) and what was recently published, each linking into its own editor.
+* Tweak - The separate Publishing area is gone from the menu; /admin/releases now opens the Dashboard's Publishing card. The publish badge moved to Studio.
+* Tweak - Staff see "Ask an admin to publish." instead of publish buttons; support sees statuses and history with no buttons.
+* Dev - Store migration 0045 adds document_schedules. A scheduled publish never publishes a draft that changed after scheduling, re-checks that the scheduler can still publish, and recovers safely from a crash or an unconfirmed publish.
+
 = 1.1.1 - 2026-11-30 =
 
 * Security - Cart: the cart no longer lists the store's coupon codes. Since 1.1.0 every enabled coupon (including private staff or influencer codes) was shown to every shopper as a one-click chip. Shoppers now see only the code they type.
