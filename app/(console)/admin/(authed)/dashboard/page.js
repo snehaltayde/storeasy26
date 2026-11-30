@@ -2,7 +2,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adminActor, ADMIN_COOKIE, PLATFORM_COOKIE, SUPPORT_COOKIE } from "@/lib/admin-auth";
 import { salesRollup, freshness, coverage } from "@/lib/reporting";
-import { salesView, actionQueue, storeStatus, RANGES } from "@/lib/admin/dashboard";
+import { salesView, actionQueue, storeStatus, publishingCard, RANGES } from "@/lib/admin/dashboard";
+import { currentTenant } from "@/lib/tenant-context";
+import { isTimeZone } from "@/lib/admin/schedule";
 import { catalogSyncStatus } from "@/lib/sync";
 import { roleAllows } from "@/lib/platform/authz";
 import { gateAction } from "@/lib/onboarding/open-step";
@@ -14,6 +16,7 @@ import { SalesChart } from "@/components/admin/dashboard/SalesChart";
 import { ActionQueue } from "@/components/admin/dashboard/ActionQueue";
 import { StoreStatus, StoreBanner } from "@/components/admin/dashboard/StoreStatus";
 import { SyncCard } from "@/components/admin/dashboard/SyncCard";
+import { PublishingCard } from "@/components/admin/dashboard/PublishingCard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · Admin", robots: { index: false } };
@@ -47,7 +50,7 @@ export default async function AdminDashboardPage({ searchParams }) {
   const days = RANGES.includes(Number(sp?.days)) ? Number(sp.days) : 30;
   const nowMs = Date.now();
 
-  const [rollup, fresh, cov, queue, status, sync] = await tfetch(() =>
+  const [rollup, fresh, cov, queue, status, sync, publishing, timeZone] = await tfetch(() =>
     Promise.all([
       canOrders ? quiet(salesRollup({ days })) : null,
       quiet(freshness()),
@@ -55,6 +58,9 @@ export default async function AdminDashboardPage({ searchParams }) {
       actionQueue({ role, nowMs }),
       storeStatus({ role }),
       quiet(catalogSyncStatus()),
+      // Phase 10 line 1: the Publishing card (it replaced /admin/releases)
+      quiet(publishingCard()),
+      Promise.resolve(isTimeZone(currentTenant()?.config?.timezone) ? currentTenant().config.timezone : undefined),
     ]),
   );
   const sales = rollup ? salesView(rollup, { days, nowMs }) : null;
@@ -91,7 +97,10 @@ export default async function AdminDashboardPage({ searchParams }) {
             {canOrders && <ActionQueue rows={queue} />}
             {canOrders && sales && <SalesChart sales={sales} />}
           </div>
-          <StoreStatus status={status} pushPct={cov?.push_pct ?? null} syncedWords={syncedWords} />
+          <div className="min-w-0 space-y-4">
+            <StoreStatus status={status} pushPct={cov?.push_pct ?? null} syncedWords={syncedWords} />
+            <PublishingCard card={publishing} timeZone={timeZone} />
+          </div>
         </div>
       </div>
     </>

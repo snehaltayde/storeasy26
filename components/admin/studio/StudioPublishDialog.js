@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { outcomeOf } from "../editor/publish/publishModel";
+import { SchedulePickerView } from "../editor/publish/SchedulePicker";
+import { SCHEDULE_WORDS, pickTime, scheduleErrorOf, scheduleRequest } from "../editor/publish/scheduleModel";
+import { isoToLocalInput } from "@/lib/admin/schedule";
 
 // Phase 6 line 1 (docs/plans/phase-6.md feature 9, the Phase 5 rule): the
 // studio's Publish. Every document with a draft is listed with a checkbox;
@@ -21,6 +24,8 @@ import { outcomeOf } from "../editor/publish/publishModel";
 //   createPublishRun({ api, stores, touched, current })
 //     prepare()          flush every store, then list the drafts
 //     publish(ids, rows) the publishSet answer
+//     schedule(ids, labels, at)  Phase 10: the same set, flushed the same
+//                        way, sent as schedulePublish ({ result, error })
 export const PUBLISH_WORDS = Object.freeze({
   title: "Publish your changes",
   intro: "Choose what goes live. Shoppers see it at once.",
@@ -73,9 +78,8 @@ export function createPublishRun({ api, stores = () => [], current = () => null 
     }
     return { ok: true, documents: r.data.documents };
   }
-  async function publish(ids, labels = {}) {
-    const want = [...new Set(ids)];
-    if (!want.length) return { outcome: { phase: "error", title: PUBLISH_WORDS.noneTicked, words: PUBLISH_WORDS.noneTicked } };
+  // the ticked documents at the version the founder saw (open stores flushed)
+  async function itemsOf(want, labels) {
     const byId = new Map(open().map((s) => [s.getState().id, s]));
     const items = [];
     for (const id of want) {
@@ -91,6 +95,14 @@ export function createPublishRun({ api, stores = () => [], current = () => null 
       if (!v) return { outcome: { phase: "error", title: PUBLISH_WORDS.notListed, words: PUBLISH_WORDS.notListed }, id };
       items.push({ id, revision: v.revision, draftHash: v.draftHash, label: labels[id] });
     }
+    return { items, byId };
+  }
+  async function publish(ids, labels = {}) {
+    const want = [...new Set(ids)];
+    if (!want.length) return { outcome: { phase: "error", title: PUBLISH_WORDS.noneTicked, words: PUBLISH_WORDS.noneTicked } };
+    const got = await itemsOf(want, labels);
+    if (got.outcome) return got;
+    const { items, byId } = got;
     // an open store in the set sends it (it flushes and holds its own
     // autosave, and marks itself published); otherwise the api does
     const cur = current();
@@ -99,7 +111,15 @@ export function createPublishRun({ api, stores = () => [], current = () => null 
     const result = sender ? await sender.publishSet(list) : await api.call("publishSet", list);
     return { result, items, outcome: outcomeOf(result, { items, labels }) };
   }
-  return { prepare, publish };
+  async function schedule(ids, labels = {}, at) {
+    const want = [...new Set(ids)];
+    if (!want.length) return { error: { words: PUBLISH_WORDS.noneTicked } };
+    const got = await itemsOf(want, labels);
+    if (got.outcome) return { error: { words: got.outcome.words } };
+    const result = await api.call("schedulePublish", scheduleRequest(got.items, at));
+    return result?.ok ? { result } : { result, error: scheduleErrorOf(result) };
+  }
+  return { prepare, publish, schedule };
 }
 
 // where "Go to the fix" goes for an outcome: [{ id, sectionId, words }]
@@ -131,7 +151,7 @@ function Row({ row, checked, onChecked, busy }) {
 }
 
 // open: the prepared rows ({ ticked, other }) or null; run: createPublishRun
-export default function StudioPublishDialog({ open, rows, run, onClose, onDone, onFix }) {
+export default function StudioPublishDialog({ open, rows, run, onClose, onDone, onFix, onScheduled, startLater = false }) {
   const [checked, setChecked] = useState(() => Object.fromEntries((rows?.ticked || []).map((r) => [r.id, true])));
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null);
@@ -146,6 +166,20 @@ export default function StudioPublishDialog({ open, rows, run, onClose, onDone, 
     setBusy(false);
     if (r.outcome?.phase === "done") return onDone?.(r);
     setOutcome(r.outcome);
+  };
+  // Phase 10 line 1: Publish later, the same ticked set
+  const [later, setLater] = useState(startLater === true && !!onScheduled);
+  const [when, setWhen] = useState(() => isoToLocalInput(new Date(Date.now() + 60 * 60_000).toISOString()));
+  const [laterError, setLaterError] = useState(null);
+  const check = pickTime(when);
+  const scheduleGo = async () => {
+    if (!check.iso) return;
+    setBusy(true);
+    setLaterError(null);
+    const r = await run.schedule(ids, labels, check.iso);
+    setBusy(false);
+    if (r.error) return setLaterError(r.error);
+    onScheduled?.(r.result.data.schedule);
   };
   const fixes = fixesOf(outcome);
   return (
@@ -191,14 +225,24 @@ export default function StudioPublishDialog({ open, rows, run, onClose, onDone, 
             )}
           </div>
         )}
-        <DialogFooter>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => onClose?.()}>
-            {PUBLISH_WORDS.cancel}
-          </Button>
-          <Button type="button" disabled={busy || !ids.length} aria-busy={busy} onClick={go} data-studio-publish-go="">
-            {busy ? PUBLISH_WORDS.publishing : PUBLISH_WORDS.publish}
-          </Button>
-        </DialogFooter>
+        {later && (
+          <SchedulePickerView value={when} check={check} busy={busy} error={laterError} onChange={setWhen} onSchedule={scheduleGo} onCancel={() => setLater(false)} onReload={() => typeof window !== "undefined" && window.location.reload()} />
+        )}
+        {!later && (
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => onClose?.()}>
+              {PUBLISH_WORDS.cancel}
+            </Button>
+            {onScheduled && (
+              <Button type="button" variant="outline" disabled={busy || !ids.length} onClick={() => setLater(true)} data-studio-publish-later="">
+                {SCHEDULE_WORDS.publishLater}
+              </Button>
+            )}
+            <Button type="button" disabled={busy || !ids.length} aria-busy={busy} onClick={go} data-studio-publish-go="">
+              {busy ? PUBLISH_WORDS.publishing : PUBLISH_WORDS.publish}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

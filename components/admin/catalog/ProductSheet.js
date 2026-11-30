@@ -167,7 +167,7 @@ export function ProductSheet({ product, onOpenChange, role, currency }) {
               <SheetTitle className="truncate">{d?.product.title || product?.title || "Product"}</SheetTitle>
               <SheetDescription className="truncate">{(d?.product.shopifyTitle || product?.shopifyTitle) ? `Shopify: ${d?.product.shopifyTitle || product?.shopifyTitle}` : product?.handle || ""}</SheetDescription>
               <div className="pt-1">
-                <ContentBadge state={d?.product.content || product?.content} />
+                <ContentBadge state={d?.product.content || product?.content} schedule={d?.product.schedule ?? product?.schedule ?? null} />
               </div>
             </div>
           </div>

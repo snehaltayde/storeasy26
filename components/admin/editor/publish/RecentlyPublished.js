@@ -10,7 +10,7 @@ import { WORDS, createUndoFlow, recentGroupsOf, undoDenied, undoDeniedReason } f
 // row that took a page offline carries the server's note ("Publish it again
 // from the editor to bring it back."). The rows of one publish are grouped,
 // and a group with two or more rows that can be undone offers Undo of the
-// whole set. P3-EDITOR mounts this on /admin/releases in documents mode.
+// whole set. It is mounted where a publish can be undone (the editors); the Dashboard card lists recent publishes read-only.
 // All props:
 //   rows        listRecentlyPublished's rows
 //   call        documentsApi.call or the store's wrapper (undo, undoSet)

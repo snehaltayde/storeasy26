@@ -76,8 +76,8 @@ export function strayPass({ origin, controls, nextLog = null }) {
   //     until the next document's first request. A same-document pushState or
   //     replaceState never ends it. When a click (or Enter) leaves the tab, once
   //     it settles, on another path in the same document, it was a soft
-  //     navigation (a Next <Link>: /admin/onboarding and /admin/releases write
-  //     when they open, and those pages' passes are their own): the writes sent
+  //     navigation (a Next <Link>: /admin/onboarding writes
+  //     when it opens, and that page's pass is its own): the writes sent
   //     since that click, and until the next document, go to the destination
   //     (found.softNav), not this page. A control that pushStates away, POSTs
   //     and pushStates back is still on the page when it settles, so its write

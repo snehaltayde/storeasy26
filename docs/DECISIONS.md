@@ -17,6 +17,17 @@ without asking the owner are marked so they are easy to review.
 - Offers, bundles, pins and placements are out of scope: they are not documents and not release-gated.
 - No new dependency. Release 1.2.0.
 
+- **Line 1 build (builder's calls):**
+  - **Schema:** a scheduled set's id is `sset_<16 base32>`, its rows `sch_<16 base32>` (`schId` in `lib/documents/ids.js`). A stale or failed schedule stops showing once that document is published again; Dismiss is `cancelSchedule`.
+  - **Schema:** `listDocuments` rows carry `offline` (no live version, an undone one kept), so the chip can say Offline outside the editor.
+  - **Permission:** a closed store can't be scheduled (409 `STORE_NOT_OPEN`): opening asks the founder questions (`confirmOpen`, policies) a run can't answer later. `publish()` takes `dryRun` (every check, no build) and `logAction` (`'scheduled'`).
+  - **Permission:** the run re-reads the scheduler's membership straight from the control plane; a read that fails puts the set back to `pending` and the queue retries, so a blip never fails a schedule. A set the queue gives up on settles `failed` ("We couldn't publish this on time…").
+  - A scheduled publish is undone like any publish (`UNDOABLE` includes `scheduled`, and a design kit's whole-set Undo reads `scheduled` rows too).
+  - `schedule` is added to `getDocument`/`listDocuments` in `lib/admin/documents-api.js`, not `service.js` (service ← schedule ← publish ← service would be a cycle).
+  - The pure schedule words and checks live in `components/admin/editor/publish/scheduleModel.js` rather than in the 1,100-line `publishModel.js`.
+  - Staff see "Ask an admin to publish." through `access.askAdmin`, set by the hosts that know the person can edit; the server's `access` keeps its two keys.
+  - Saving a scheduled document doesn't cancel the schedule on the server: the run finds the hash changed and settles `stale`, so the save path is untouched.
+
 ## 2026-11-26 Landing v4b: the hero redone (owner feedback; choices on the owner's behalf)
 
 - **The owner said** the v4 hero "looks really bad" and the receipt "looks too cheap ... concept is good but application is not on point". Only the hero changed.

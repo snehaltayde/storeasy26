@@ -103,13 +103,24 @@ export interface DocumentRow {
 export interface DocumentVersion {
   id: string;
   documentId: string;
-  kind: "checkpoint" | "published" | "kept" | "undo_saved";
+  kind: "published" | "checkpoint" | "migrated" | "undo_saved";
   body: DocumentBody;
   bodyHash: string;
   schemaVersion: number;
   note: string | null;
   createdBy: string | null;
   createdAt: string;
+}
+
+// Phase 10 line 1: a scheduled publish as getDocument/listDocuments show it
+// (lib/documents/schedule.js scheduleOf); by is a plain name.
+export type DocumentScheduleStatus = "pending" | "running" | "published" | "cancelled" | "stale" | "failed";
+export interface DocumentSchedule {
+  setId: string;
+  at: string;
+  status: Exclude<DocumentScheduleStatus, "published" | "cancelled">;
+  by: string;
+  reason: string | null;
 }
 
 export interface ReleaseEntry {

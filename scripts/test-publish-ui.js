@@ -1652,6 +1652,93 @@ await t("P6-OPEN-UI unit: checkOpening reaches the documents API body as a top-l
   eq(f4.getState().phase, "done", "done:");
 });
 
+// ---- Phase 10 line 1: Publish later (scheduleModel, SchedulePicker, ScheduledNotice, StateChip) ----
+const SM = await import("../components/admin/editor/publish/scheduleModel.js");
+const Picker = await loadJsx(join(PUB, "SchedulePicker.js"));
+const Sched = await loadJsx(join(PUB, "ScheduledNotice.js"));
+const Chip = await loadJsx(join(PUB, "StateChip.js"));
+const localOf = (ms) => {
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+await t("Phase 10 SchedulePicker model: empty, under 5 minutes and over a year are refused in words; a good time is read back in plain words and sent as UTC ISO", () => {
+  const now = Date.UTC(2026, 10, 30, 6, 0);
+  eq(SM.pickTime("", { nowMs: now }).error, SM.SCHEDULE_WORDS.needTime, "empty:");
+  eq(SM.pickTime(localOf(now + 2 * 60_000), { nowMs: now }).error, SM.SCHEDULE_WORDS.tooSoon, "2 minutes:");
+  eq(SM.pickTime(localOf(now + 400 * 86400_000), { nowMs: now }).error, SM.SCHEDULE_WORDS.tooLate, "400 days:");
+  const good = SM.pickTime(localOf(now + 3 * 3600_000), { nowMs: now, timeZone: "UTC" });
+  ok(good.iso && Date.parse(good.iso) === now + 3 * 3600_000 && good.iso.endsWith("Z"), `iso: ${good.iso}`);
+  ok(/^It goes live \w{3} \d{1,2} \w{3}, \d{2}:\d{2} \(your time\)\./.test(good.words), `words: ${good.words}`);
+  eq(SM.scheduleRequest([{ id: "doc_a", revision: 2, draftHash: "h", label: "A" }], good.iso), { ids: [{ id: "doc_a", revision: 2, draftHash: "h" }], at: good.iso }, "request:");
+  // every request it builds parses on the server (the shapes' request example has the same keys)
+  ok(Object.keys(SHAPES.schedulePublish.request.schedulePublish).every((k) => k in SM.scheduleRequest([], good.iso)), "request keys");
+});
+
+await t("Phase 10 schedule refusals read in words: changed somewhere else (Reload), already scheduled for <time> (Cancel that schedule), publishing now", () => {
+  const O = SHAPES.schedulePublish.outcomes;
+  const changed = SM.scheduleErrorOf(mapResponse(O.changed.status, O.changed.body));
+  ok(changed.reload && changed.words.startsWith("Changed somewhere else"), JSON.stringify(changed));
+  const again = SM.scheduleErrorOf(mapResponse(O.alreadyScheduled.status, O.alreadyScheduled.body), { timeZone: "UTC" });
+  eq([again.words, again.cancelSetId], ["Already scheduled for Tue 1 Dec, 04:30.", "sset_1"], "already scheduled:");
+  const run = SHAPES.cancelSchedule.outcomes.running;
+  eq(SM.scheduleErrorOf(mapResponse(run.status, run.body)).words, "It's publishing now.", "running:");
+  const range = SM.scheduleErrorOf(mapResponse(O.timeOutOfRange.status, O.timeOutOfRange.body));
+  eq(range.words, O.timeOutOfRange.body.error, "the server's words otherwise:");
+});
+
+await t("Phase 10 ScheduledNotice model: pending says the time and that saving stops it (Cancel schedule); stale and failed give Publish now / Schedule again / Dismiss; only a publisher gets actions", () => {
+  const pending = SM.scheduleNoticeOf({ setId: "s", at: "2026-12-01T04:30:00.000Z", status: "pending" }, { timeZone: "UTC" });
+  eq(pending.words, "This is scheduled for Tue 1 Dec, 04:30. Saving new changes stops the schedule; schedule again to include them.", "pending:");
+  eq(pending.actions, ["cancelSchedule"], "pending actions:");
+  const stale = SM.scheduleNoticeOf({ setId: "s", at: "x", status: "stale", reason: null });
+  eq([stale.tone, stale.words, stale.actions], ["warning", "Not published: this changed after you scheduled it.", ["publishNow", "scheduleAgain", "dismiss"]], "stale:");
+  eq(SM.scheduleNoticeOf({ status: "failed", reason: "The person who scheduled this can no longer publish." }).words, "The person who scheduled this can no longer publish.", "failed reason:");
+  eq(SM.scheduleNoticeOf({ status: "running" }).words, "It's publishing now.", "running:");
+  eq(SM.scheduleNoticeOf(null), null, "none:");
+  eq(SM.noticeActionsFor(stale, { canPublish: true }), stale.actions, "owner:");
+  eq(SM.noticeActionsFor(stale, { canPublish: false }), [], "staff and support:");
+});
+
+await t("Phase 10 StateChip: Live · Changes not published · Not published yet · Offline · Scheduled for <time> · Checking…", () => {
+  const at = "2026-12-01T04:30:00.000Z";
+  const cases = [
+    [null, "checking", "Checking…"],
+    [{ live: true, unpublishedChanges: false }, "live", "Live"],
+    [{ live: true, unpublishedChanges: true }, "changes", "Changes not published"],
+    [{ live: false }, "never", "Not published yet"],
+    [{ live: false, offline: true }, "offline", "Offline"],
+    [{ live: false, publishedVersionId: null, undoneVersionId: "ver_1" }, "offline", "Offline"],
+    [{ live: true, unpublishedChanges: true, schedule: { at, status: "pending" } }, "scheduled", "Scheduled for Tue 1 Dec, 04:30"],
+    [{ live: true, unpublishedChanges: true, schedule: { at, status: "stale" } }, "changes", "Changes not published"],
+  ];
+  for (const [doc, key, label] of cases) {
+    eq(SM.stateOf(doc, { timeZone: "UTC" }), { ...SM.stateOf(doc, { timeZone: "UTC" }), key, label }, JSON.stringify(doc));
+    const m = html(h(Chip.default, { doc, timeZone: "UTC" }));
+    ok(m.includes(`data-state-chip="${key}"`) && m.includes(label), `rendered ${key}`);
+  }
+});
+
+await t("Phase 10 rendered: the picker and the notice; the notice renders no control for staff and support; the review offers Publish later only with onScheduled", () => {
+  const view = html(h(Picker.SchedulePickerView, { value: "2026-12-01T10:00", check: { iso: "2026-12-01T04:30:00.000Z", words: "It goes live Tue 1 Dec, 10:00 (your time)." }, error: { words: "Already scheduled for Tue 1 Dec, 04:30.", cancelSetId: "sset_1" } }));
+  ok(view.includes('type="datetime-local"') && view.includes("It goes live") && view.includes(">Cancel schedule<") && /data-schedule-confirm=""/.test(view), "the picker");
+  const s = { setId: "sset_1", at: "2026-12-01T04:30:00.000Z", status: "stale", reason: null };
+  const owner = html(h(Sched.default, { schedule: s, access: { canPublish: true }, call: async () => ({}) }));
+  for (const a of ["publishNow", "scheduleAgain", "dismiss"]) ok(owner.includes(`data-schedule-action="${a}"`), `owner ${a}`);
+  for (const access of [{ canPublish: false }, null]) {
+    const m = html(h(Sched.default, { schedule: s, access, call: async () => ({}) }));
+    ok(m.includes("Not published: this changed") && !/<button/.test(m), `no control: ${JSON.stringify(access)}`);
+  }
+  eq(html(h(Sched.default, { schedule: null, access: { canPublish: true } })), "", "nothing without a schedule");
+  const review = { phase: "review", items: [{ id: "doc_home", revision: 3, draftHash: "h", label: "Home page" }], order: ["doc_home"], lists: { doc_home: { status: "loaded", rows: [{ words: "Hero: title changed", affects: [] }] } } };
+  ok(html(h(Panel.PublishPanelView, { state: review, canConfirm: true, call: async () => ({}), on: { scheduled: () => {} } })).includes("data-publish-later"), "Publish later with onScheduled");
+  ok(!html(h(Panel.PublishPanelView, { state: review, canConfirm: true, call: async () => ({}) })).includes("data-publish-later"), "none without it");
+  ok(!html(h(Panel.PublishPanelView, { state: review, access: { canPublish: false, reason: "x" }, canConfirm: true, call: async () => ({}), on: { scheduled: () => {} } })).includes("data-publish-later"), "none for someone who can't publish");
+  const staff = html(h(Panel.PublishPanelView, { state: { phase: "closed" }, access: { canPublish: false, reason: "Only the store owner or an admin can publish. You can edit and preview.", askAdmin: true } }));
+  ok(staff.includes("Ask an admin to publish.") && !/<button/.test(staff), "staff: Ask an admin to publish, no button");
+});
+
 const secs = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`\n${pass} passed, ${fail} failed (${secs} s)`);
 process.exit(fail ? 1 : 0);

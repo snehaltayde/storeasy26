@@ -163,6 +163,7 @@
     "test:doc-diff": "node scripts/test-doc-diff.js",
     "test:publish-checks": "node scripts/test-publish-checks.js",
     "test:publish-undo": "node scripts/test-publish-undo.js",
+    "test:publish-schedule": "node scripts/test-publish-schedule.js",
     "test:doc-changes": "node scripts/test-doc-changes.js",
     "test:preview-frame": "node scripts/test-preview-frame.js",
     "test:studio": "node scripts/test-studio.js",

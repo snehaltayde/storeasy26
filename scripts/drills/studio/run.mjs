@@ -13,8 +13,8 @@ import { runDrill } from "../p3/lib.mjs";
 import { STAGES, consoleErrors, port } from "./lib.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// line 1: open, drag, publish, roles; line 2: design
-const STAGE_FILES = ["stage-open.mjs", "stage-drag.mjs", "stage-publish.mjs", "stage-roles.mjs", "stage-design.mjs"];
+// line 1: open, drag, publish, roles; line 2: design; Phase 10 line 1: inplace (last: its Undo moves the home page)
+const STAGE_FILES = ["stage-open.mjs", "stage-drag.mjs", "stage-publish.mjs", "stage-roles.mjs", "stage-design.mjs", "stage-inplace.mjs"];
 for (const file of STAGE_FILES) {
   const path = join(HERE, file);
   if (existsSync(path)) await import(pathToFileURL(path).href);

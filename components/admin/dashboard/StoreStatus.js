@@ -93,7 +93,7 @@ export function StoreStatus({ status, pushPct, syncedWords }) {
             ) : unpublished === 0 ? (
               "None"
             ) : (
-              <Link href="/admin/releases" data-read-control className={LINK}>
+              <Link href="#publishing" data-read-control className={LINK}>
                 {unpublished} page{unpublished === 1 ? "" : "s"} with changes
               </Link>
             )}

@@ -232,6 +232,38 @@ await t("Run again (sync.run): a failed import shows the card; allowed for owner
   }
 });
 
+// Phase 10 line 1: the Publishing card replaced /admin/releases
+await t("Phase 10: every role gets the Publishing card (waiting, scheduled, recent) and the Unpublished changes link points at it; no write control on it", async () => {
+  for (const c of READERS) {
+    const card = propsOf(runs[c], "PublishingCard")?.card;
+    ok(card, `${c}: the card: ${runs[c].props.map((p) => p.component).join(",")}`);
+    ok(Array.isArray(card.waiting) && Array.isArray(card.scheduled) && Array.isArray(card.recent), `${c}: every group read: ${JSON.stringify(card).slice(0, 200)}`);
+    ok(card.recent.length <= D.RECENT_SHOWN, `${c}: at most ${D.RECENT_SHOWN} recent`);
+    for (const r of card.recent) ok(!/merchant:|operator/.test(r.byName), `${c}: a plain name only (${r.byName})`);
+  }
+  const src = await readFile(join(ROOT, "components/admin/dashboard/PublishingCard.js"), "utf8");
+  ok(!/<button|<Button|onClick|call\(/.test(src), "the card has no button, handler or API call");
+  ok((await readFile(join(ROOT, "components/admin/dashboard/StoreStatus.js"), "utf8")).includes('href="#publishing"'), "StoreStatus links #publishing");
+});
+
+await t("Phase 10: waitingRows and areaHref: drafts that aren't live, archived and blueprints left out; content opens the editor, the rest the Studio, History adds tab=history", async () => {
+  const { areaHref } = await import("../lib/admin/area-href.js");
+  const docs = [
+    { id: "doc_home", type: "home", label: "Home page", live: true, unpublishedChanges: true },
+    { id: "doc_live", type: "page", label: "Live", live: true, unpublishedChanges: false },
+    { id: "doc_new", type: "page", label: "New", live: false, unpublishedChanges: true },
+    { id: "doc_old", type: "page", label: "Old", live: false, archivedAt: "2026-11-01T00:00:00.000Z" },
+    { id: "doc_bp", type: "blueprint", label: "Blueprint", live: false },
+    { id: "doc_prod_1", type: "product_content", label: "Shirt", live: true, unpublishedChanges: true },
+  ];
+  eq(D.waitingRows(docs).map((r) => r.id).join(","), "doc_home,doc_new,doc_prod_1", "waiting:");
+  eq(areaHref({ id: "doc_prod_1", type: "product_content" }), "/admin/editor?doc=doc_prod_1", "product content:");
+  eq(areaHref({ id: "doc_c", type: "collection_content" }), "/admin/editor?doc=doc_c", "collection content:");
+  eq(areaHref({ id: "doc_home", type: "home" }), "/admin/studio?doc=doc_home", "home:");
+  eq(areaHref({ id: "doc_design", type: "design" }, { tab: "history" }), "/admin/studio?doc=doc_design&tab=history", "design history:");
+  eq(areaHref({ id: "doc_prod_1", type: "product_content" }, { tab: "history" }), "/admin/editor?doc=doc_prod_1&tab=history", "content history:");
+});
+
 await t("staff and support: no href to a settings page anywhere in the props", () => {
   for (const c of ["staff", "support", "operator-support"]) {
     eq(runs[c].text.match(SETTINGS_HREF)?.[0] ?? "", "", `${c} settings links:`);

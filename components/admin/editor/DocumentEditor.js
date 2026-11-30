@@ -21,6 +21,8 @@ import { fetchRefs } from "../shared/RefPicker";
 import { PublishPanelView } from "./publish/PublishPanel";
 import UndoNotice from "./publish/UndoNotice";
 import EarlierVersions from "./publish/EarlierVersions";
+import StateChip from "./publish/StateChip";
+import ScheduledNotice from "./publish/ScheduledNotice";
 import { createPublishFlow, WORDS as PUBLISH_WORDS } from "./publish/publishModel";
 import { SwitcherView, ProductCounts } from "./Switcher";
 import PreviewPane from "./PreviewPane";
@@ -174,6 +176,7 @@ export function EditorView({
   paneTab = "edit",
   tabletPreview = false,
   showArchived = false,
+  schedule = null,
   on = {},
 }) {
   // P4-FIX3: while the store still holds the document opened before (see
@@ -278,13 +281,17 @@ export function EditorView({
   // shows the reason where Publish would be, and no Publish, Take offline or
   // Undo button; the page's can.publish wins over a document read before it
   const publishAccess = can?.publish !== false ? access : { canPublish: false, reason: access?.reason || PUBLISH_WORDS.staffReason };
+  // Phase 10 line 1: staff (who can edit, not publish) are told who can
+  const askAdmin = canWrite && publishAccess?.canPublish === false;
+  const chipDoc = state ? { live, unpublishedChanges: live ? state.draftHash !== state.document?.publishedHash : false, publishedVersionId: state.document?.publishedVersionId ?? null, undoneVersionId: state.document?.undoneVersionId ?? null, schedule } : null;
   const tab = PANES.includes(paneTab) ? paneTab : "edit";
   const ready = Boolean(state) && !staleEntity;
   const loading = load.status === "loading" || (!state && load.status === "ready");
 
   const actions = state && (
     <div className="relative flex flex-wrap items-start gap-2" data-editor-actions="">
-      {publish && <PublishPanelView floating state={publish.state} canConfirm={publish.canConfirm} access={publishAccess} call={call} on={publish.on} />}
+      <StateChip doc={chipDoc} className="self-center" />
+      {publish && <PublishPanelView floating state={publish.state} canConfirm={publish.canConfirm} access={askAdmin ? { ...publishAccess, askAdmin: true } : publishAccess} call={call} on={canPublish && !staff ? { ...publish.on, scheduled: on.scheduleChanged } : publish.on} />}
       {changed && !goBack?.confirming && (
         <RoleGate role={role} action="storefront.write" mode="hide">
           <Button size="sm" variant="outline" onClick={on.goBack} disabled={Boolean(state.busy)} data-go-back="">
@@ -314,6 +321,11 @@ export function EditorView({
       <Button size="sm" variant="ghost" onClick={on.toggleVersions} data-versions-toggle="" data-read-control="">
         {versions ? "Hide earlier versions" : "Earlier versions"}
       </Button>
+      {schedule && (
+        <div className="basis-full">
+          <ScheduledNotice schedule={schedule} access={canPublish && !staff ? publishAccess : { canPublish: false }} call={call} onChanged={on.scheduleChanged} onPublishNow={publish?.on?.open} onScheduleAgain={publish?.on?.open} />
+        </div>
+      )}
     </div>
   );
 
@@ -859,6 +871,20 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
     });
   }, [publishState.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const homeExists = Array.isArray(docs) && docs.some((d) => d.id === "doc_home" || d.type === "home");
+  // Phase 10 line 1: the open document's schedule (getDocument), read on open
+  // and after a publish, a schedule or a cancel. Saving doesn't change it on
+  // the server (a changed draft makes the run stale), so it is held here.
+  const [schedule, setSchedule] = useState(null);
+  const openId = state?.id ?? null;
+  const readSchedule = useCallback(async () => {
+    const id = storeRef.current?.getState?.().id;
+    if (!id) return setSchedule(null);
+    const g = await api.call("getDocument", id);
+    if (g?.ok && storeRef.current?.getState?.().id === id) setSchedule(g.data?.document?.schedule ?? null);
+  }, [api]);
+  useEffect(() => {
+    readSchedule();
+  }, [openId, publishState.phase, readSchedule]);
 
   const publish = {
     state: publishState,
@@ -1019,7 +1045,9 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
       paneTab={paneTab}
       tabletPreview={tabletPreview}
       showArchived={showArchived}
+      schedule={schedule}
       on={{
+        scheduleChanged: () => readSchedule(),
         setPane: (p) => setPaneTab(p),
         toggleTabletPreview: () => setTabletPreview((v) => !v),
         retryLoad: () => entry?.id && openEntry(entry.id),
@@ -1123,4 +1151,4 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
   );
 }
 
-// /admin/releases (PUB-04) moved to components/admin/releases/ (Phase 2 line 6).
+// Recently published lives on the Dashboard's Publishing card (Phase 10 line 1).

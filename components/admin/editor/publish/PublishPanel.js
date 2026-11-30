@@ -2,9 +2,11 @@
 
 import { buttonVariants } from "@/components/ui/button";
 import { Badge, Banner, Button } from "../fields/parts";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { cn } from "@/components/ui/utils";
 import UndoNotice from "./UndoNotice";
+import SchedulePicker from "./SchedulePicker";
+import { SCHEDULE_WORDS } from "./scheduleModel";
 import { WORDS, LEVEL_WORDS, actionLabel, allLoaded, createPublishFlow, openingActionLabel, openingBlocks, openingWarns } from "./publishModel";
 
 // P3-PUBLISHUI (PUB-02, PUB-03, PUB-05, PUB-09): the Publish button and the
@@ -29,6 +31,9 @@ import { WORDS, LEVEL_WORDS, actionLabel, allLoaded, createPublishFlow, openingA
 //   onPublished(outcome), onConflict(current), onOpenDocument(id),
 //   onCreateHome(), createHomeHref, onOpenEarlierVersions, labels
 //   flow        an existing createPublishFlow() (tests, or a host that keeps one)
+//   onScheduled(schedule)   Phase 10: given, the review offers Publish later
+//               (SchedulePicker, the same set); left out (staff, support) it
+//               doesn't. access.askAdmin adds "Ask an admin to publish."
 
 const levelTone = { blocks: "danger", warns: "warning", inherited: "neutral" };
 
@@ -205,6 +210,35 @@ const focusOnOpen = (el) => el?.focus({ preventScroll: true });
 
 // floating: the editor bar's panel opens over the panes (below the bar's
 // right edge) instead of pushing them down; Esc closes it when not busy
+// Phase 10 line 1: the review's footer, or the Publish later picker for the same set
+function LaterOrPublish({ footer, state: s, call, h }) {
+  const [later, setLater] = useState(false);
+  if (later) {
+    return (
+      <SchedulePicker
+        items={s.items}
+        call={call}
+        onCancel={() => setLater(false)}
+        onScheduled={(r) => {
+          setLater(false);
+          h.close();
+          h.scheduled(r);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      {footer}
+      <div className="flex justify-end">
+        <Button size="sm" variant="ghost" disabled={s.busy || !allLoaded(s.lists, s.order)} onClick={() => setLater(true)} data-publish-later="">
+          {SCHEDULE_WORDS.publishLater}
+        </Button>
+      </div>
+    </>
+  );
+}
+
 export function PublishPanelView({ state, canConfirm = false, access = null, mode = "one", label = null, disabled = false, call, on = {}, createHomeHref = "/admin/editor?path=%2F", floating = false }) {
   const s = state || { phase: "closed", order: [], lists: {}, items: [] };
   const noop = () => {};
@@ -215,6 +249,7 @@ export function PublishPanelView({ state, canConfirm = false, access = null, mod
   // P6-OPEN-UI: a store-level issue (no document, e.g. POLICY_PAGE_MISSING) is the store's
   const labelOf = (id) => (id == null ? WORDS.storeWide : [...(s.items || []), ...(s.offerItems || []), ...(o.documents || [])].find((d) => d?.id === id)?.label || "This page");
   const offerSize = (o.offer?.publishSet || []).length || 2;
+  const canLater = typeof h.scheduled === "function" && !staff;
 
   if (s.phase === "closed") {
     return (
@@ -222,6 +257,7 @@ export function PublishPanelView({ state, canConfirm = false, access = null, mod
         {staff ? (
           <p className="max-w-xs text-[13px] text-muted-foreground" data-publish-reason="">
             {access.reason || WORDS.staffReason}
+            {access.askAdmin && <span className="block" data-ask-admin="">{SCHEDULE_WORDS.askAdmin}</span>}
           </p>
         ) : (
           <Button variant="primary" disabled={disabled} onClick={h.open}>
@@ -255,7 +291,7 @@ export function PublishPanelView({ state, canConfirm = false, access = null, mod
         <>
           <p className="text-sm font-semibold text-foreground">{WORDS.reviewTitle}</p>
           <Lists state={s} canKeep onKeepLive={h.keepLive} />
-          {footer(trigger)}
+          {canLater ? <LaterOrPublish footer={footer(trigger)} state={s} call={call} h={h} /> : footer(trigger)}
         </>
       );
       break;
@@ -554,6 +590,7 @@ export default function PublishPanel(props) {
         conflict: props.onConflict || null,
         createHome: props.onCreateHome || null,
         openEarlierVersions: props.onOpenEarlierVersions || null,
+        ...(props.onScheduled ? { scheduled: props.onScheduled } : {}),
       }}
     />
   );

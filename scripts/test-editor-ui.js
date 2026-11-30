@@ -7,7 +7,7 @@
 //   2. the page as support, staff and signed out: the props it hands the
 //      editor (can, role), the first-store generator only for can.write,
 //      another store's doc_ id is not found
-//   3. READ_POSTS rows for /admin/editor and /admin/releases: only document
+//   3. READ_POSTS rows for /admin/editor and /admin/themes: only document
 //      reads, never saveDraft; preview-session is storefront.read
 //   4. the frame's markup as support and staff: no enabled add, move, hide,
 //      copy, delete, new page or archive for support; the three panes, the
@@ -304,12 +304,13 @@ await t("the first-store generator runs only when can.write: support never calls
 
 // ---- 3. READ_POSTS --------------------------------------------------------------------
 console.log("— 3. READ_POSTS");
-await t("READ_POSTS rows for /admin/editor and /admin/releases: PUT /api/admin/documents with ops ⊆ DOCUMENT_READS (never saveDraft); preview-session is storefront.read", async () => {
+await t("READ_POSTS rows for /admin/editor and /admin/themes: PUT /api/admin/documents with ops ⊆ DOCUMENT_READS (never saveDraft); preview-session is storefront.read; /admin/releases has none (Phase 10: a redirect)", async () => {
   const { READ_POSTS } = await import("./support/read-controls.js");
   const { ADMIN_ROUTES } = await import("./support/admin-routes.js");
   const { DOCUMENT_READS } = await import("../lib/admin/documents-api.js");
-  const rows = READ_POSTS.filter((r) => r.page === "/admin/editor" || r.page === "/admin/releases");
-  for (const page of ["/admin/editor", "/admin/releases"]) ok(rows.some((r) => r.page === page && r.path === "/api/admin/documents"), `${page} has a documents row`);
+  const rows = READ_POSTS.filter((r) => r.page === "/admin/editor" || r.page === "/admin/themes");
+  for (const page of ["/admin/editor", "/admin/themes"]) ok(rows.some((r) => r.page === page && r.path === "/api/admin/documents"), `${page} has a documents row`);
+  eq(READ_POSTS.filter((r) => r.page === "/admin/releases"), [], "no /admin/releases row:");
   for (const r of rows.filter((x) => x.path === "/api/admin/documents")) {
     eq(r.method, "PUT", `${r.page} method:`);
     ok(Array.isArray(r.ops) && r.ops.length > 0, `${r.page} lists its ops`);
@@ -532,57 +533,46 @@ await t("the preview bar: device widths 375/768/1280, Show design changes, Reloa
   const sw = tags(design, /<button[^>]*data-show-design[^>]*>/g)[0] || "";
   ok(/disabled=""/.test(sw) && /aria-checked="true"/.test(sw), `on the design the switch is on and fixed: ${sw}`);
 });
-await t("Publishing: Waiting to publish lists drafts (never published, or changed) with links into the editor; an owner ticks and publishes selected; staff and support see the reason, no boxes, no button", async () => {
-  const W = await loadJsx(join(ROOT, "components/admin/releases/WaitingList.js"));
-  const rows = W.waitingRows(DOCS);
-  eq(rows.map((r) => r.id).sort(), ["doc_about", "doc_home"], "the drafts (archived, live and system documents left out):");
-  const owner = html(h(W.default, { documents: DOCS, access: ACCESS.owner, call: async () => ({}) }));
-  ok((owner.match(/data-waiting-select=""/g) || []).length === 2 && /<button[^>]*disabled=""[^>]*>Publish selected<\/button>/.test(owner), "owner: boxes, Publish selected off until one is ticked");
-  ok(owner.includes('href="/admin/editor?doc=doc_about"'), "rows link into the editor");
-  for (const role of ["staff", "support"]) {
-    const m = html(h(W.default, { documents: DOCS, access: ACCESS[role], call: async () => ({}) }));
-    ok(!m.includes("data-waiting-select") && !m.includes("<button") && m.includes(ACCESS[role].reason), `${role}: the reason only`);
-    eq(tags(m, /<a [^>]*>/g).filter((a) => !a.includes("data-read-control")), [], `${role}: every link a marked read`);
-  }
-  ok(html(h(W.default, { documents: [], access: ACCESS.owner })).includes("Nothing is waiting to publish"), "empty");
+await t("Phase 10: the Dashboard's Publishing card lists drafts (never published, or changed) with their chip and a link into their own area, the schedules and recent publishes; read-only for every role", async () => {
+  const D = await import("../lib/admin/dashboard.js");
+  const rows = D.waitingRows(DOCS);
+  eq(rows.map((r) => r.id).sort(), ["doc_about", "doc_home"], "the drafts (archived and live documents left out):");
+  const C = await loadJsx(join(ROOT, "components/admin/dashboard/PublishingCard.js"));
+  const many = Array.from({ length: 10 }, (_, i) => ({ id: `doc_p${i}`, type: "page", label: `Page ${i}`, live: false, unpublishedChanges: true }));
+  const content = { id: "doc_prod_1", type: "product_content", label: "Shirt", live: true, unpublishedChanges: true };
+  const card = {
+    waiting: [...D.waitingRows(DOCS), content, ...many],
+    scheduled: [{ setId: "sset_1", documentId: "doc_about", type: "page", label: "About us", at: "2026-12-01T04:30:00.000Z", status: "stale", by: "Asha", reason: "Not published: this changed after you scheduled it.", needsYou: true }],
+    recent: [{ logId: "log_1", documentId: "doc_home", type: "home", label: "Home page", actionWords: "Published", byName: "Asha", at: "2026-11-02T10:00:00.000Z" }],
+  };
+  const m = html(h(C.PublishingCard, { card, timeZone: "UTC" }));
+  ok(m.includes('id="publishing"'), "the #publishing anchor");
+  ok(m.includes('href="/admin/studio?doc=doc_about"') && m.includes('href="/admin/editor?doc=doc_prod_1"'), "pages open the Studio, product content the editor");
+  ok(m.includes('href="/admin/studio?doc=doc_home&amp;tab=history"'), "a recent publish links to its History");
+  ok(m.includes('data-state-chip="changes"') && m.includes('data-state-chip="never"'), "the chips");
+  ok(m.includes("data-publishing-more") && m.includes(">5 more<"), "8 rows, then N more");
+  ok(m.includes("data-publishing-needs-you") && m.includes("Not published: this changed after you scheduled it."), "a stale schedule needs you");
+  ok(!/<button/.test(m), "no button: nothing publishes from the Dashboard");
+  eq(tags(m, /<(a|summary)\b[^>]*>/g).filter((a) => !a.includes("data-read-control")), [], "every link a marked read:");
+  ok(html(h(C.PublishingCard, { card: { waiting: [], scheduled: [], recent: [] } })).includes("Nothing is waiting to publish."), "empty");
+  ok(html(h(C.PublishingCard, { card: { waiting: null, scheduled: null, recent: null } })).includes("Couldn&#x27;t check."), "a part that couldn't be read");
   const R = await loadJsx(join(ROOT, "components/admin/editor/publish/RecentlyPublished.js"));
   const row = { logId: "log_1", setId: "set_1", documentId: "doc_home", label: "Home page", action: "publish", actionWords: "Published", byName: "Asha", at: "2026-11-02T10:00:00.000Z", summary: [], canUndo: true, undo: { id: "doc_home", revision: 3, logId: "log_1" } };
   const sup = html(h(R.default, { rows: [row], call: async () => ({}), access: ACCESS.support, editorHref: (id) => `/admin/editor?doc=${id}` }));
   ok(!/<button/.test(sup) && sup.includes("data-undo-reason") && sup.includes("data-read-control"), "support's Recently published: the reason, no Undo; the editor link a marked read");
 });
-await t("the releases page: owner, staff and support get their access; signed out goes to the login; the loading page has skeletons", async () => {
-  const Authz = await import("../lib/platform/authz.js");
-  const seen = [];
-  let actor = null;
-  const stubs = {
-    "next/headers": { cookies: async () => ({ get: () => ({ value: "c" }) }) },
-    "next/navigation": { redirect: (to) => { throw Object.assign(new Error("redirect"), { to }); } },
-    "@/lib/admin-auth": { adminActor: async () => actor, ADMIN_COOKIE: "_a", PLATFORM_COOKIE: "_p" },
-    "@/lib/platform/authz": Authz,
-    "@/lib/console-request": { tfetch: (fn) => fn() },
-    "@/components/kit/page-header": { PageHeader: () => null },
-    "@/components/admin/releases/PublishingPage": { __esModule: true, default: (p) => (seen.push(p.access), null) },
-  };
+await t("Phase 10: the releases page is a redirect to the Dashboard's Publishing card", async () => {
+  const to = [];
+  const stubs = { "next/navigation": { redirect: (x) => (to.push(x), null) } };
   const file = join(ROOT, "app/(console)/admin/(authed)/releases/page.js");
   const code = (await swc.transform(readFileSync(file, "utf8"), { filename: file, jsc: { parser: { syntax: "ecmascript", jsx: true }, transform: { react: { runtime: "automatic" } }, target: "es2022" }, module: { type: "commonjs" } })).code;
   const mod = { exports: {} };
   new Function("require", "module", "exports", code)((id) => (id in stubs ? stubs[id] : require(id)), mod, mod.exports);
-  const Page = mod.exports.default;
-  for (const role of ["owner", "staff", "support"]) {
-    actor = { kind: "member", role };
-    renderToStaticMarkup(await Page());
-  }
-  eq(seen.map((a) => a.canPublish), [true, false, false], "canPublish:");
-  ok(seen[1].reason.includes("You can edit") && !seen[2].reason.includes("You can edit"), "staff and support each get their own reason");
-  actor = null;
-  let to = null;
-  await Page().catch((e) => (to = e.to));
-  eq(to, "/admin/login", "signed out:");
-  const L = (await loadJsx(join(ROOT, "app/(console)/admin/(authed)/releases/loading.js"))).default;
-  ok((html(h(L)).match(/data-slot="skeleton"/g) || []).length >= 6, "the loading page");
+  mod.exports.default();
+  eq(to, ["/admin/dashboard#publishing"], "the redirect:");
 });
 await t("the 6c files import no old console part and use no old tokens", () => {
-  const files = ["components/admin/editor/PreviewPane.js", ...["PublishPanel", "EarlierVersions", "RecentlyPublished", "TakeOfflineConfirm", "UndoNotice"].map((f) => `components/admin/editor/publish/${f}.js`), ...["PublishingPage", "WaitingList", "PublishingHistory"].map((f) => `components/admin/releases/${f}.js`), "app/(console)/admin/(authed)/releases/page.js", "app/(console)/admin/(authed)/releases/loading.js"];
+  const files = ["components/admin/editor/PreviewPane.js", ...["PublishPanel", "EarlierVersions", "RecentlyPublished", "TakeOfflineConfirm", "UndoNotice"].map((f) => `components/admin/editor/publish/${f}.js`), ...["StateChip", "SchedulePicker", "ScheduledNotice"].map((f) => `components/admin/editor/publish/${f}.js`), "components/admin/dashboard/PublishingCard.js", "components/admin/studio/StudioPublishing.js", "app/(console)/admin/(authed)/releases/page.js"];
   for (const f of files) {
     const src = read(f);
     ok(!/from "(@\/components\/console\/|(\.\.\/)+console\/)/.test(src), `${f}: no old console part`);

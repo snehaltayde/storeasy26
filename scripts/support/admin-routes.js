@@ -95,6 +95,9 @@ export const ADMIN_ROUTES = Object.freeze([
   { path: "documents", method: "PUT", variant: "archive", action: "storefront.write", via: DOCS, probe: { body: { archive: "doc_missing", revision: 1 } } },
   { path: "documents", method: "PUT", variant: "publish", action: "storefront.publish", via: DOCS, probe: { body: { publish: { id: "doc_missing", draftHash: "x" }, revision: 1 } } },
   { path: "documents", method: "PUT", variant: "publishSet", action: "storefront.publish", via: DOCS, probe: { body: { publishSet: [] } } },
+  // Phase 10 line 1: Publish later and its cancel (lib/documents/schedule.js)
+  { path: "documents", method: "PUT", variant: "schedulePublish", action: "storefront.publish", via: DOCS, probe: { body: { schedulePublish: { ids: [{ id: "doc_missing", revision: 1, draftHash: "x" }], at: "2099-01-01T00:00:00.000Z" } } } },
+  { path: "documents", method: "PUT", variant: "cancelSchedule", action: "storefront.publish", via: DOCS, probe: { body: { cancelSchedule: { setId: "sset_missing" } } } },
   { path: "domains", method: "GET", action: "settings.read" },
   { path: "domains", method: "POST", action: "settings.write", probe: { body: {} } },
   { path: "experiments", method: "GET", action: "storefront.read" },

@@ -5,7 +5,7 @@ import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/kit/data-table";
 import { EmptyState } from "@/components/kit/empty-state";
-import { fetchCatalog } from "./ProductsTable";
+import { ContentBadge, fetchCatalog } from "./ProductsTable";
 
 // The Collections tab (docs/plans/phase-2.md "Line 3" §1.3): title, handle,
 // product count and pinned count. Loaded the first time the tab opens; a
@@ -52,6 +52,8 @@ export function CollectionsTable({ onOpen }) {
     { key: "handle", header: "Handle", className: "hidden w-px whitespace-nowrap pl-6 font-mono text-xs text-muted-foreground sm:table-cell" },
     { key: "products", header: "Products", align: "right", className: "w-px whitespace-nowrap pl-6", cell: (c) => num(c.products) },
     { key: "pinned", header: "Pinned", align: "right", className: "w-px whitespace-nowrap pl-6", cell: (c) => num(c.pinned) },
+    // Phase 10 line 1: the collection content's state, Scheduled included
+    { key: "content", header: "Content", className: "hidden w-px pl-6 sm:table-cell", cell: (c) => <ContentBadge state={c.content} schedule={c.schedule} /> },
   ];
   return (
     <div data-catalog="collections" className="space-y-3">

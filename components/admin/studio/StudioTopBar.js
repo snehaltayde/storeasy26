@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createNavGuard } from "../editor/editorModel";
 import StudioPublishDialog, { createPublishRun, publishRows } from "./StudioPublishDialog";
+import StudioPublishing from "./StudioPublishing";
 import { designStoreFor } from "./DesignRail";
 
 // Phase 6 line 1 (docs/plans/phase-6.md feature 1): the studio's top bar.
@@ -23,8 +24,11 @@ import { designStoreFor } from "./DesignRail";
 //                   "Ask an admin to publish."; support and operator support
 //                   get no write control at all)
 // The device widths are the preview's own bar (PreviewPane DEVICES).
+//   Publishing      Phase 10 line 1: the state chip and the Publishing menu
+//                   for targetId (StudioPublishing.js)
 // Props: studio (Studio.js's context), label, statusLine, onPublish(result)
-// (after a publish that went through), published (the last one, or null).
+// (after a publish that went through), published (the last one, or null),
+// targetId (the open document, or doc_design on the Design tab).
 export const TOP_WORDS = Object.freeze({
   exit: "Exit studio",
   askAdmin: "Ask an admin to publish.",
@@ -79,7 +83,7 @@ export function allStores(list) {
   };
 }
 
-export default function StudioTopBar({ studio, label = "", statusLine = null, onPublish, published = null }) {
+export default function StudioTopBar({ studio, label = "", statusLine = null, onPublish, published = null, targetId = null }) {
   const router = useRouter();
   const can = studio?.can || {};
   const h = studio?.history || { undo: 0, redo: 0 };
@@ -87,6 +91,7 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
   const [full, setFull] = useState(false);
   const [dialog, setDialog] = useState(null); // { rows, key }
   const [preparing, setPreparing] = useState(null);
+  const [version, setVersion] = useState(0);
   // every open document's store, line 2's design store included (one per id)
   const stores = () => studioStores(studio);
   const run = useMemo(() => createPublishRun({ api: studio?.api, stores, current: () => studio?.store || null }), [studio?.api, studio?.store]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -148,13 +153,13 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
       /* the address stays */
     }
   };
-  const startPublish = async () => {
+  const startPublish = async (later = false) => {
     setPreparing(TOP_WORDS.preparing);
     const p = await run.prepare();
     setPreparing(null);
     if (!p.ok) return setBlocked(p.message);
     setBlocked(null);
-    setDialog({ rows: publishRows(p.documents, { touched: studio.model?.touched?.() || [] }), key: Date.now() });
+    setDialog({ rows: publishRows(p.documents, { touched: studio.model?.touched?.() || [] }), key: Date.now(), later: later === true });
   };
 
   return (
@@ -191,8 +196,18 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
       <Button type="button" size="sm" variant="ghost" onClick={toggleFull} aria-label={full ? TOP_WORDS.leaveFullScreen : TOP_WORDS.fullScreen} title={full ? TOP_WORDS.leaveFullScreen : TOP_WORDS.fullScreen} data-studio-fullscreen="" data-read-control="">
         {full ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
       </Button>
+      <StudioPublishing
+        api={studio?.api}
+        targetId={targetId || openId || null}
+        draftHash={(targetId || openId) === openId ? studio?.state?.draftHash ?? null : null}
+        can={can}
+        version={version + (published ? 1 : 0)}
+        onPublish={() => startPublish(false)}
+        onPublishLater={() => startPublish(true)}
+        onChanged={() => setVersion((v) => v + 1)}
+      />
       {can.publish ? (
-        <Button type="button" size="sm" disabled={!!preparing} aria-busy={!!preparing} onClick={startPublish} data-studio-publish="">
+        <Button type="button" size="sm" disabled={!!preparing} aria-busy={!!preparing} onClick={() => startPublish(false)} data-studio-publish="">
           {TOP_WORDS.publish}
         </Button>
       ) : can.write ? (
@@ -216,9 +231,15 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
           open
           rows={dialog.rows}
           run={run}
+          startLater={dialog.later}
+          onScheduled={() => {
+            setDialog(null);
+            setVersion((v) => v + 1);
+          }}
           onClose={() => setDialog(null)}
           onDone={(r) => {
             setDialog(null);
+            setVersion((v) => v + 1);
             onPublish?.(r.result);
           }}
           onFix={async (f) => {

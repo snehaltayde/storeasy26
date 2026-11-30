@@ -11,7 +11,7 @@
 // drills were retired); the editor is driven in pnpm drill:p5 and drill:p6.
 //   pnpm test:editor-routes
 import { readFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -413,15 +413,18 @@ const navHrefs = (html) => [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*data-na
 const LEGACY_STOREFRONT = ["/admin/storefront", "/admin/storefront/home", "/admin/storefront/designer", "/admin/storefront/pages", "/admin/storefront/navigation", "/admin/storefront/product-pages", "/admin/theme", "/admin/brand", "/admin/media", "/admin/releases"];
 
 // Phase 6 step 0: the nav's editor item is "Studio" at /admin/studio
-await t("rendered: the shell's nav links the storefront to /admin/studio; Media and Publishing stay; Studio is current on /admin/studio", () => {
+await t("rendered: the shell's nav links the storefront to /admin/studio; Media stays and Publishing is gone (Phase 10); Studio is current on /admin/studio and carries the publish badge", () => {
   const html = shell({}, "/admin/studio");
   const links = navHrefs(html);
   ok(links.includes("/admin/studio") && !links.includes("/admin/editor"), `no studio link: ${links}`);
   for (const old of LEGACY_STOREFRONT.slice(0, 8)) ok(!links.includes(old), `still links to ${old}`);
-  ok(links.includes("/admin/media") && links.includes("/admin/releases"), "Media or Publishing gone");
+  ok(links.includes("/admin/media"), "Media gone");
+  ok(!links.includes("/admin/releases"), "Phase 10: Publishing left the nav");
   ok(/<a [^>]*href="\/admin\/studio"[^>]*aria-current="page"/.test(html), "the Studio link isn't marked current on /admin/studio");
   eq((html.match(/aria-current="page"/g) || []).length, 1, "exactly one current item:");
-  ok(html.includes(">Studio<") && /data-badge="publish"/.test(html), "label or Publishing badge missing");
+  ok(html.includes(">Studio<") && /data-badge="publish"/.test(html), "label or publish badge missing");
+  ok(/<a [^>]*href="\/admin\/studio"[^>]*>[\s\S]*?data-badge="publish"[\s\S]*?<\/a>/.test(html), "Phase 10: the publish badge is on the Studio item");
+  eq(NavModel.NAV.flatMap((g) => g.items).filter((i) => i.badgeKey === "publish").map((i) => i.id), ["editor"], "the publish badge's one item:");
   eq(links.filter((h) => h === "/admin/studio").length, 1, "one sidebar (the phone sheet renders nothing on the server):");
   // the page sits straight in main (every page is new UI since Phase 2 line 11)
   ok(/<main[^>]*>(<div[^>]*>)?<p>page<\/p>/.test(html), "the page renders straight in main:");
@@ -442,16 +445,17 @@ await t("rendered: staff see no Settings; Setup is gone for everyone and Onboard
 
 // Phase 1 line 3: the logo and colours moved into onboarding's Brand step,
 // so the Storefront group has no "Logo and colours" item.
-await t("Phase 1 line 3 rendered: the Storefront group is Studio (Phase 6; was Editor), Media, Publishing (no 'Logo and colours'); Onboarding is in Overview for owners and staff (its own page has no sidebar)", () => {
+await t("Phase 1 line 3 rendered: the Storefront group is Studio (Phase 6; was Editor) and Media (Phase 10: Publishing left; no 'Logo and colours'); Onboarding is in Overview for owners and staff (its own page has no sidebar)", () => {
   const html = shell({ badges: {} }, "/admin/media");
   const links = navHrefs(html);
   const at = links.indexOf("/admin/studio");
-  eq(links.slice(at, at + 3), ["/admin/studio", "/admin/media", "/admin/releases"], "the storefront group in order:");
+  eq(links.slice(at, at + 2), ["/admin/studio", "/admin/media"], "the storefront group in order:");
+  ok(!links.includes("/admin/releases"), "no Publishing item");
   ok(!links.includes("/admin/start") && !html.includes("Logo and colours"), "no /admin/start link");
   ok(/<a [^>]*href="\/admin\/onboarding"[^>]*>[\s\S]*?Onboarding/.test(html), "the link:");
   eq(navHrefs(shell({ badges: {} }, "/admin/onboarding")), [], "on /admin/onboarding itself the shell shows no sidebar:");
   const store = NavModel.NAV.find((g) => g.label === "Storefront").items;
-  eq(store.map((i) => i.id), ["editor", "media", "releases"], "the items:");
+  eq(store.map((i) => i.id), ["editor", "media"], "the items:");
   ok(navHrefs(shell({ role: "staff" })).includes("/admin/onboarding"), "staff see Onboarding");
 });
 
@@ -555,6 +559,17 @@ await t("P4-SCAFFOLD unit: productDocumentId and collectionDocumentId are async,
 await t("P4-SCAFFOLD unit: lib/documents/ids.js is pure (no node: import)", () => {
   const ids = readFileSync(join(ROOT, "lib/documents/ids.js"), "utf8");
   ok(!/from\s+["']node:/.test(ids), "ids.js imports node:");
+});
+
+// Phase 10 line 1: /admin/releases left; its address lands on the Dashboard's Publishing card
+await t("Phase 10: /admin/releases redirects to /admin/dashboard#publishing and renders nothing of its own; its loading file and components are gone", async () => {
+  const went = [];
+  const load = world({ "next/navigation": { redirect: (to) => (went.push(to), null) } });
+  const page = await load(join(ROOT, "app/(console)/admin/(authed)/releases/page.js"));
+  page.default();
+  eq(went, ["/admin/dashboard#publishing"], "the redirect:");
+  for (const gone of ["app/(console)/admin/(authed)/releases/loading.js", "components/admin/releases/PublishingPage.js", "components/admin/releases/WaitingList.js", "components/admin/releases/PublishingHistory.js"]) ok(!existsSync(join(ROOT, gone)), `${gone} is still there`);
+  ok(read("components/admin/dashboard/StoreStatus.js").includes('href="#publishing"'), "Unpublished changes links to the card");
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

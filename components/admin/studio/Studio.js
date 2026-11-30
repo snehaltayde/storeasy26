@@ -355,7 +355,7 @@ export default function Studio({ document: entry, note = null, can = {}, role = 
       onTab={setTab}
       pane={pane}
       onPane={setPane}
-      topBar={<StudioTopBar studio={studio} label={label} statusLine={statusLine} onPublish={publish} published={published} />}
+      topBar={<StudioTopBar studio={studio} label={label} statusLine={statusLine} onPublish={publish} published={published} targetId={tab === "design" ? "doc_design" : state?.id || null} />}
       sections={<SectionsRail studio={studio} />}
       design={<DesignRail studio={studio} />}
       inspector={inspector}

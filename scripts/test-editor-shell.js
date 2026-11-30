@@ -5,7 +5,7 @@
 //   unit      components/admin/editor/editorModel.js in node, with the real
 //             store (store.js), the real publish flow (publishModel.js) and a
 //             scripted documents server behind a stub `call`; stand-in timers
-//   rendered  DocumentEditor's view and /admin/releases compiled with Next's
+//   rendered  DocumentEditor's view and RecentlyPublished compiled with Next's
 //             own SWC and rendered with react-dom/server (no effects, no events)
 // No database, no server, no port.
 import { readFile } from "node:fs/promises";
@@ -981,49 +981,41 @@ await t("rendered: conflict, backup offer and a link held for a failed save show
   ok(!textOf(view({ entry: entryOf(snap()), state: snap() })).includes("Go back to the live version"), "not when the draft is the live version");
 });
 
-const RELEASES = join(ROOT, "app/(console)/admin/(authed)/releases/page.js");
-const History = await load(join(ROOT, "components/admin/releases/PublishingHistory.js"));
-const Releases = (await load(RELEASES)).default;
-const renderReleases = async () => html(await Releases());
+// Phase 10 line 1: /admin/releases is a redirect (test:editor-routes); its
+// Recently published list is the editors' RecentlyPublished, read-only on the
+// Dashboard card. The editor carries the state chip and the schedule.
+const Recent = await load(join(ROOT, "components/admin/editor/publish/RecentlyPublished.js"));
 
-await t("rendered: /admin/releases renders RecentlyPublished, with access passed on; it reads no mode (the list's API refuses a store not in documents mode)", async () => {
-  S.mode = "documents";
-  S.rows = [
+await t("rendered: RecentlyPublished lists what went live, with Undo only where canUndo and access passed on", async () => {
+  const rows = [
     { logId: "log_1", setId: "set_1", documentId: "doc_home", label: "Home page", action: "publish", actionWords: "Published", byName: "Asha", at: "2026-11-02T10:00:00.000Z", summary: [{ words: "Hero: title changed" }], canUndo: true, undo: { id: "doc_home", revision: 3, logId: "log_1" } },
     { logId: "log_2", setId: "set_2", documentId: "doc_x", label: "Diwali sale", action: "undo", actionWords: "Undid", byName: "Asha", at: "2026-11-02T09:00:00.000Z", summary: [], canUndo: false, undo: null, note: "Publish it again from the editor to bring it back." },
   ];
-  const page = await renderReleases();
-  ok(/data-recently-published-page=""/.test(page) && textOf(page).includes("Loading what was published"), `the page mounts the documents list: ${page.slice(0, 400)}`);
-  // the list once its rows are read (listRecentlyPublished through the documents API)
-  const m = html(h(History.PublishingHistory, { initialRows: S.rows, access: { canPublish: true, reason: null } }));
+  const m = html(h(Recent.default, { rows, call: async () => ({}), access: { canPublish: true, reason: null } }));
   ok(/data-recently-published=""/.test(m), `RecentlyPublished: ${m.slice(0, 500)}`);
   ok(textOf(m).includes("Published Home page") && textOf(m).includes("Hero: title changed") && textOf(m).includes("Publish it again from the editor"), "rows");
   eq((m.match(/>Undo</g) || []).length, 1, "Undo only where canUndo:");
-
-  S.mode = "migrating";
-  const mig = await renderReleases();
-  ok(/data-recently-published-page=""/.test(mig), "no mode branch on the page:");
-  S.mode = "documents";
+  const staff = html(h(Recent.default, { rows, call: async () => ({}), access: { canPublish: false, reason: "Only the store owner or an admin can publish or undo. You can edit and preview." } }));
+  ok(!/>Undo</.test(staff) && staff.includes("data-undo-reason"), "staff: the reason, no Undo");
 });
 
-await t("unit: PublishingHistory hands access to RecentlyPublished (staff: Undo disabled with the reason, once P3-FIX3's prop lands)", async () => {
-  const seen = [];
-  const load2 = world({ ...stubs, "@/components/admin/editor/publish/RecentlyPublished": { __esModule: true, default: (p) => (seen.push(p), null) } });
-  const E2 = await load2(join(ROOT, "components/admin/releases/PublishingHistory.js"));
-  const access = { canPublish: false, reason: "Only the store owner or an admin can publish or undo. You can edit and preview." };
-  html(h(E2.PublishingHistory, { initialRows: [], access }));
-  eq(seen[0].access, access, "access passed:");
-  // the page hands staff access { canPublish: false, reason } to PublishingPage
-  const load3 = world({ ...stubs, "@/components/admin/releases/PublishingPage": { __esModule: true, default: marker("PublishingPage") } });
-  const R3 = (await load3(RELEASES)).default;
-  const propsFor = async (role) => {
-    S.actor = { kind: "member", role };
-    const out = html(await R3());
-    return JSON.parse(out.match(/data-stub="PublishingPage" data-props="([^"]*)"/)[1].replace(/&quot;/g, '"'));
-  };
-  eq((await propsFor("staff")).access, { canPublish: false, reason: "Only the store owner or an admin can publish or undo. You can edit and preview." }, "staff:");
-  eq((await propsFor("owner")).access, { canPublish: true, reason: null }, "owner:");
-  S.actor = { kind: "member", role: "owner" };
+await t("Phase 10 rendered: the editor's state chip; a pending schedule's line names the time and that saving stops it; Cancel schedule for an owner only", async () => {
+  const closed = { state: { phase: "closed", order: [], lists: {}, items: [] }, canConfirm: false, on: {} };
+  const changed = snap({ draftHash: "h4" });
+  ok(view({ entry: entryOf(changed), state: changed, publish: closed }).includes('data-state-chip="changes"'), "Changes not published");
+  ok(view({ entry: entryOf(snap()), state: snap(), publish: closed }).includes('data-state-chip="live"'), "Live");
+  const never = snap({ document: { ...snap().document, publishedVersionId: null, publishedHash: null } });
+  ok(view({ entry: entryOf(never), state: never, publish: closed }).includes('data-state-chip="never"'), "Not published yet");
+  const schedule = { setId: "sset_1", at: "2026-12-01T04:30:00.000Z", status: "pending", by: "Asha", reason: null };
+  const owner = view({ entry: entryOf(changed), state: changed, publish: closed, schedule });
+  ok(owner.includes('data-state-chip="scheduled"') && textOf(owner).includes("Saving new changes stops the schedule"), "owner: the chip and the line");
+  ok(owner.includes('data-schedule-action="cancelSchedule"'), "owner: Cancel schedule");
+  const staff = view({ entry: entryOf(changed), state: changed, can: { write: true, publish: false, offersWrite: true }, role: "staff", publish: closed, schedule });
+  ok(textOf(staff).includes("Saving new changes stops the schedule") && !staff.includes("data-schedule-action") && staff.includes("data-ask-admin"), "staff: the line, Ask an admin to publish, no schedule control");
+  const support = view({ entry: entryOf(changed), state: changed, can: { write: false, publish: false, offersWrite: false }, role: "support", publish: closed, schedule });
+  ok(support.includes('data-state-chip="scheduled"') && !support.includes("data-schedule-action") && !support.includes("data-ask-admin") && !support.includes("data-publish-later"), "support: the chip and words, no control");
+  const stale = view({ entry: entryOf(changed), state: changed, publish: closed, schedule: { ...schedule, status: "stale", reason: "Not published: this changed after you scheduled it." } });
+  for (const a of ["publishNow", "scheduleAgain", "dismiss"]) ok(stale.includes(`data-schedule-action="${a}"`), `stale: ${a}`);
 });
 
 // P4-FIX3 (P4-EDITOR review): the view while one product's page has moved to

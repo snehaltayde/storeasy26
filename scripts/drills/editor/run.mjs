@@ -247,13 +247,16 @@ async function ownerPublish(drill, page) {
 }
 
 // the owner's page from the publish flow (the login allows five sign-ins a window)
+// Phase 10 line 1: /admin/releases lands on the Dashboard's Publishing card
 async function ownerPublishing(drill, page) {
   await page.goto(new URL("/admin/releases", ORIGIN).href, { waitUntil: "load" });
   await settle(page);
-  await page.locator("[data-recently-published], [data-history-loading]").first().waitFor({ timeout: 30_000 }).catch(() => {});
-  await waitFor(page, () => !document.querySelector("[data-history-loading]"));
-  const rows = await page.locator("[data-recently-published] [data-row]").count();
-  drill.check(rows >= 2 && (await page.locator("[data-publishing-page] h2", { hasText: "Waiting to publish" }).count()) === 1, "Publishing: Waiting to publish, and what was published (the opening, the publish and its Undo)", { rows });
+  const landed = new URL(page.url());
+  const card = page.locator("[data-dashboard='publishing']");
+  await card.waitFor({ timeout: 30_000 }).catch(() => {});
+  const rows = await card.locator("[data-publishing-recent]").count();
+  drill.check(landed.pathname === "/admin/dashboard" && landed.hash === "#publishing" && rows >= 2 && (await card.locator("h3", { hasText: "Waiting to publish" }).count()) === 1, "/admin/releases lands on the Dashboard's Publishing card: Waiting to publish, and what was published (the opening, the publish and its Undo)", { url: page.url(), rows });
+  drill.check((await card.locator("button").count()) === 0, "the card is read-only (no Publish on the Dashboard)");
   for (const width of [1280, 768, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await drill.shoot(page, `owner-publishing-${width}`);
@@ -272,11 +275,11 @@ async function staffFlows(drill) {
   const bar = { publish: await page.locator("[data-editor-actions] button", { hasText: /^(Publish|Take this page offline|Undo)$/ }).count(), reason: (await page.locator("[data-publish-reason]").innerText().catch(() => "")).trim() };
   drill.check(bar.publish === 0 && /owner or an admin/.test(bar.reason), "staff: the bar shows the reason, and no Publish, Take offline or Undo", bar);
   await drill.shoot(page, "staff-1280");
-  await page.goto(new URL("/admin/releases", ORIGIN).href, { waitUntil: "load" });
+  drill.check((await page.locator("[data-ask-admin]").count()) === 1 && (await page.locator("[data-publish-later], [data-schedule-action]").count()) === 0, "staff: Ask an admin to publish, and no Publish later or schedule control");
+  await page.goto(new URL("/admin/dashboard#publishing", ORIGIN).href, { waitUntil: "load" });
   await settle(page);
-  await waitFor(page, () => !document.querySelector("[data-history-loading]"));
-  const pub = { buttons: await page.locator("main [data-publishing-page] button", { hasText: /^(Publish selected|Undo|Undo all \d+)/ }).count(), boxes: await page.locator("[data-waiting-select]").count(), reasons: await page.locator("[data-publish-reason], [data-undo-reason]").count() };
-  drill.check(pub.buttons === 0 && pub.boxes === 0 && pub.reasons > 0, "staff on Publishing: the reason, no Publish selected, no boxes, no Undo", pub);
+  const pub = { card: await page.locator("[data-dashboard='publishing']").count(), buttons: await page.locator("[data-dashboard='publishing'] button").count() };
+  drill.check(pub.card === 1 && pub.buttons === 0, "staff on the Publishing card: the lists, no button", pub);
   await page.context().close();
 }
 

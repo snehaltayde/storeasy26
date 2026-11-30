@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { ImageIcon, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { whenWords } from "@/lib/admin/schedule";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/kit/data-table";
@@ -40,10 +41,12 @@ export const CONTENT_WORDS = Object.freeze({
   gone: ["No longer in Shopify", "danger"],
 });
 
-export function ContentBadge({ state }) {
-  const [label, tone] = CONTENT_WORDS[state] || CONTENT_WORDS.shopify_only;
+// Phase 10 line 1: a pending schedule reads "Scheduled for <time>"
+export function ContentBadge({ state, schedule = null }) {
+  const scheduled = schedule && (schedule.status === "pending" || schedule.status === "running");
+  const [label, tone] = scheduled ? [`Scheduled for ${whenWords(schedule.at)}`, "info"] : CONTENT_WORDS[state] || CONTENT_WORDS.shopify_only;
   return (
-    <Badge variant={tone} data-content-state={state}>
+    <Badge variant={tone} data-content-state={scheduled ? "scheduled" : state}>
       <span aria-hidden className="size-1.5 rounded-full bg-current opacity-80" />
       {label}
     </Badge>
@@ -170,7 +173,7 @@ export function ProductsTable({ initial, currency, onOpen }) {
             {r.shopifyTitle && <span className="block truncate text-xs text-muted-foreground">Shopify: {r.shopifyTitle}</span>}
           </button>
           <div className="mt-1 sm:hidden">
-            <ContentBadge state={r.content} />
+            <ContentBadge state={r.content} schedule={r.schedule} />
           </div>
         </>
       ),
@@ -178,7 +181,7 @@ export function ProductsTable({ initial, currency, onOpen }) {
     { key: "productType", header: "Type", className: "hidden w-px whitespace-nowrap text-muted-foreground lg:table-cell", cell: (r) => r.productType || "—" },
     { key: "price", header: "Price", align: "right", className: "w-px whitespace-nowrap pl-6", cell: (r) => <PriceRange min={r.priceMin} max={r.priceMax} currency={r.currency || currency} /> },
     { key: "stock", header: "Stock", align: "right", className: "hidden w-px whitespace-nowrap pl-6 sm:table-cell", cell: (r) => <StockWords available={r.available} inventory={r.totalInventory} /> },
-    { key: "content", header: "Content", className: "hidden w-px pl-6 sm:table-cell", cell: (r) => <ContentBadge state={r.content} /> },
+    { key: "content", header: "Content", className: "hidden w-px pl-6 sm:table-cell", cell: (r) => <ContentBadge state={r.content} schedule={r.schedule} /> },
   ];
 
   const empty =

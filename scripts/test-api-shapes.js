@@ -136,7 +136,9 @@ const P6_CODES = ["FIRST_RUN_ACTOR", "FIRST_RUN_STORE_LIVE", "FIRST_RUN_RACE"];
 // that rides on a 200 (an issue's code, never a body's)
 const P6_OPEN_CODES = ["STORE_CANNOT_TAKE_PAYMENT", "OPENING_NEEDS_DESIGN", "OPENING_NEEDS_POLICIES", "OPENING_CONFIRM_NEEDED"];
 const P6_ISSUE_CODES = ["POLICY_PAGE_MISSING"];
-const BUILT_CODES = new Set(["REPUBLISH_CONFIRM_NEEDED", "FIRST_PUBLISH_NEEDS_HOME", "LINKS_TO_UNPUBLISHED", "CANNOT_TAKE_OFFLINE", "TOO_MANY_KEPT", ...P4_CODES, ...P6_CODES, ...P6_OPEN_CODES]);
+// Phase 10 line 1: Publish later (lib/documents/schedule.js, publish.js dryRun)
+const P10_CODES = ["TIME_OUT_OF_RANGE", "NO_CHANGES", "ALREADY_SCHEDULED", "SCHEDULE_RUNNING", "STORE_NOT_OPEN", "SCHEDULE_NOT_AVAILABLE"];
+const BUILT_CODES = new Set(["REPUBLISH_CONFIRM_NEEDED", "FIRST_PUBLISH_NEEDS_HOME", "LINKS_TO_UNPUBLISHED", "CANNOT_TAKE_OFFLINE", "TOO_MANY_KEPT", ...P4_CODES, ...P6_CODES, ...P6_OPEN_CODES, ...P10_CODES]);
 const NEW_CODES = new Set([...BUILT_CODES, ...P6_ISSUE_CODES]);
 
 // ---- walking the shapes ------------------------------------------------------------
@@ -203,6 +205,8 @@ check("every operation of today and of phase 3 has its entry", () => {
     "listProductContent",
     // P6-OPEN
     "openingChecks",
+    // Phase 10 line 1
+    "schedulePublish", "cancelSchedule",
   ];
   sameList(Object.keys(SHAPES), want, "operations");
 });
@@ -212,7 +216,7 @@ check("every operation of today and of phase 3 has its entry", () => {
 check("every outcome has a status, since, a body, and paths that exist", () => {
   for (const { where, o } of allOutcomes) {
     if (!Number.isInteger(o.status) || o.status < 200 || o.status > 599) fail(`${where}: status ${o.status}`);
-    if (o.since !== "p2" && o.since !== "p3" && o.since !== "p4" && o.since !== "p6") fail(`${where}: since is ${o.since}`);
+    if (o.since !== "p2" && o.since !== "p3" && o.since !== "p4" && o.since !== "p6" && o.since !== "p10") fail(`${where}: since is ${o.since}`);
     if (!o.body || typeof o.body !== "object" || Array.isArray(o.body)) fail(`${where}: no body`);
     if (o.status === 200) {
       if (o.body.ok !== true) fail(`${where}: a 200 without ok: true`);
@@ -223,7 +227,7 @@ check("every outcome has a status, since, a body, and paths that exist", () => {
       if (o.status !== 401 && o.status !== 403 && !/^[A-Z][A-Z_]+$/.test(o.body.code || "")) fail(`${where}: code ${o.body.code}`);
     }
     for (const p of [...(o.optional || []), ...(o.addedInPhase3 || [])]) if (!hasPath(o.body, p)) fail(`${where}: ${p} is listed but the example has no such key`);
-    if ((o.since === "p3" || o.since === "p4" || o.since === "p6") && o.addedInPhase3) fail(`${where}: a ${o.since} outcome lists addedInPhase3 (it is new as a whole)`);
+    if ((o.since === "p3" || o.since === "p4" || o.since === "p6" || o.since === "p10") && o.addedInPhase3) fail(`${where}: a ${o.since} outcome lists addedInPhase3 (it is new as a whole)`);
   }
 });
 

@@ -932,7 +932,8 @@ await t("unit: the whole-set read uses 'WHERE set_id = ? AND set_id IS NOT NULL'
     }
   };
   for (const d of ["app", "components", "lib"]) await walk(d);
-  eq(importers, ["lib/admin/documents-api.js"], "importers:");
+  // Phase 10 line 1: the Dashboard's Publishing card (a Node server read) lists recent publishes
+  eq(importers, ["lib/admin/dashboard.js", "lib/admin/documents-api.js"], "importers:");
 });
 
 // P3-FIX4 (the FIX3 reviewer's probe, kept): the editor's whole-set Undo,

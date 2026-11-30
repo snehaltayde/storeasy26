@@ -12,6 +12,7 @@
 // The instant order and tokens messages are covered in test-preview-frame.
 //   pnpm test:studio
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -427,6 +428,27 @@ await t("nav: the editor item reads Studio and opens /admin/studio for every rol
   for (const role of ["owner", "admin", "staff", "support"]) ok(Nav.navItems(Nav.navFor(role)).some((i) => i.href === "/admin/studio"), `${role} sees Studio`);
   ok(ADMIN_PAGES.some((r) => r.page === "studio" && r.action === "storefront.read"), "page row");
   eq(Nav.activeItem("/admin/studio", Nav.navItems(Nav.NAV))?.id, "editor", "active:");
+});
+
+// Phase 10 line 1: the studio's chip and Publishing menu, per role
+const Pubs = await loadShell(join(ROOT, "components/admin/studio/StudioPublishing.js"));
+await t("Phase 10 rendered: the chip for every role; the Publishing menu only for owner and admin; support gets \"Read-only access\" and no control; a schedule's notice has buttons only for a publisher", () => {
+  const doc = { id: "doc_about", type: "page", label: "About us", revision: 4, draftHash: "h4", publishedVersionId: "ver_1", publishedHash: "h3", undoneVersionId: null, schedule: { setId: "sset_1", at: "2026-12-01T04:30:00.000Z", status: "pending", by: "Asha", reason: null } };
+  const CAN = { owner: { write: true, publish: true }, admin: { write: true, publish: true }, staff: { write: true, publish: false }, support: { write: false, publish: false } };
+  for (const role of Object.keys(CAN)) {
+    const m = renderToStaticMarkup(React.createElement(Pubs.StudioPublishingView, { doc, can: CAN[role], undo: { kind: "one", label: "About us", undo: { id: "doc_about", revision: 4, logId: "log_1" } }, call: async () => ({}) }));
+    ok(m.includes('data-state-chip="scheduled"'), `${role}: the chip`);
+    ok(m.includes("Saving new changes stops the schedule"), `${role}: the schedule's words`);
+    eq(m.includes("data-studio-pub-menu"), CAN[role].publish, `${role} menu:`);
+    eq(m.includes("data-schedule-action"), CAN[role].publish, `${role} schedule buttons:`);
+    eq(m.includes("data-studio-read-only"), role === "support", `${role} read-only words:`);
+    if (role === "support") ok(!/<button/.test(m) && !/<a /.test(m), "support: no control at all");
+  }
+  eq(Pubs.lastUndoOf([{ documentId: "doc_x", canUndo: true, undo: {} }, { documentId: "doc_about", label: "About us", canUndo: true, undo: { id: "doc_about", revision: 4, logId: "log_2" } }], "doc_about"), { kind: "one", label: "About us", undo: { id: "doc_about", revision: 4, logId: "log_2" } }, "Undo last publish targets this document's newest undoable row:");
+  const chip = Pubs.chipDocOf(doc, { draftHash: "h3" });
+  eq([chip.live, chip.unpublishedChanges], [true, false], "the open store's draft wins:");
+  // the Design tab targets doc_design
+  ok(/targetId=\{tab === "design" \? "doc_design"/.test(readFileSync(join(ROOT, "components/admin/studio/Studio.js"), "utf8")), "the Design tab's controls are doc_design's");
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Palette } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,6 +13,23 @@ import { RoleGate } from "@/components/kit/role-gate";
 import { roleAllows } from "@/lib/platform/authz";
 import { useToast } from "@/components/kit/toast";
 import { NO_PUBLISH, PREVIEW_NOTE, openDesignPreview, postTheme, putDocuments } from "@/components/admin/themes/theme-words";
+import * as documentsApi from "@/components/admin/editor/documentsApi";
+import StateChip from "@/components/admin/editor/publish/StateChip";
+import UndoNotice from "@/components/admin/editor/publish/UndoNotice";
+import ScheduledNotice from "@/components/admin/editor/publish/ScheduledNotice";
+import { SchedulePickerView } from "@/components/admin/editor/publish/SchedulePicker";
+import { SCHEDULE_WORDS, pickTime, scheduleErrorOf, scheduleRequest } from "@/components/admin/editor/publish/scheduleModel";
+import { isoToLocalInput } from "@/lib/admin/schedule";
+import { areaHref } from "@/lib/admin/area-href";
+
+const DESIGN = { id: "doc_design", type: "design" };
+// Phase 10 line 1: Undo of the publish this bar just made: one document or the set
+export function undoTargetOf(published, label) {
+  const rows = (Array.isArray(published) ? published : []).filter((p) => p?.undo?.logId);
+  if (!rows.length) return null;
+  if (rows.length === 1) return { kind: "one", label, undo: rows[0].undo };
+  return { kind: "set", setId: rows[0].setId ?? null, members: rows.map((p) => ({ id: p.undo.id, logId: p.undo.logId })), labels: {} };
+}
 
 // The design draft vs the live store (Phase 5 line 3). Shown while the design
 // draft has unpublished changes:
@@ -26,6 +44,9 @@ import { NO_PUBLISH, PREVIEW_NOTE, openDesignPreview, postTheme, putDocuments } 
 //            it); the documents publishSet is the design plus exactly the
 //            ticked drafts, each at the revision and draft hash shown
 //            (release, publish_log and audit in one batch)
+//   Phase 10 line 1: the design's state chip, Publish later in the confirm
+//   (the same set, as schedulePublish), the schedule's notice, Undo of the
+//   publish just made, and a History link (the Studio's History for doc_design)
 //   state: GET /api/admin/themes state; names: { live, draft } look names
 export function ThemeDraftBar({ state, names, role }) {
   const router = useRouter();
@@ -35,7 +56,37 @@ export function ThemeDraftBar({ state, names, role }) {
   const [session, setSession] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [ticked, setTicked] = useState({});
-  if (!state?.publishSet?.length) return null;
+  const [design, setDesign] = useState(null);
+  const [undone, setUndone] = useState(null); // the publish just made, for Undo
+  const [later, setLater] = useState(false);
+  const [when, setWhen] = useState(() => isoToLocalInput(new Date(Date.now() + 60 * 60_000).toISOString()));
+  const [laterError, setLaterError] = useState(null);
+  const [reads, setReads] = useState(0);
+  const canPublish = roleAllows(role, "storefront.publish");
+  useEffect(() => {
+    documentsApi.call("getDocument", DESIGN.id).then((g) => setDesign(g?.ok ? g.data?.document ?? null : null));
+  }, [reads, state]);
+  const history = (
+    <Link href={areaHref(DESIGN, { tab: "history" })} className="self-center text-[0.8125rem] underline-offset-4 hover:underline" data-themes-action="history" data-read-control>
+      History
+    </Link>
+  );
+  if (!state?.publishSet?.length) {
+    if (!undone || !canPublish) return null;
+    return (
+      <Alert data-themes="undo-bar">
+        <Palette aria-hidden="true" />
+        <AlertTitle>{names?.draft || "Your design"} is live on your store.</AlertTitle>
+        <AlertDescription>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <UndoNotice target={undone} label="Undo last publish" call={documentsApi.call} access={{ canPublish: true }} onUndone={() => (setUndone(null), router.refresh())} />
+            {history}
+          </div>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  const chip = design ? { live: design.publishedVersionId != null, unpublishedChanges: design.draftHash !== design.publishedHash, publishedVersionId: design.publishedVersionId, undoneVersionId: design.undoneVersionId, schedule: design.schedule } : null;
   const extras = state.publishSet.filter((d) => d.id !== "doc_design");
   const openConfirm = () => {
     setError(null);
@@ -61,14 +112,31 @@ export function ThemeDraftBar({ state, names, role }) {
     setConfirming(false);
     if (!r.ok) return setError(r.error);
     toast.success(`${names.draft} is live on your store.`);
+    setUndone(undoTargetOf((r.published || []).map((p) => ({ ...p, setId: r.setId })), names.draft));
     router.refresh();
+  }
+
+  async function scheduleLater() {
+    const check = pickTime(when);
+    if (!check.iso) return;
+    setBusy("publish");
+    setLaterError(null);
+    const set = state.publishSet.filter((d) => d.id === "doc_design" || ticked[d.id] === true);
+    const r = await documentsApi.call("schedulePublish", scheduleRequest(set, check.iso));
+    setBusy(null);
+    if (!r?.ok) return setLaterError(scheduleErrorOf(r));
+    setConfirming(false);
+    setLater(false);
+    setReads((n) => n + 1);
+    toast.success("Scheduled.");
   }
 
   return (
     <Alert variant="warning" data-themes="draft-bar">
       <Palette aria-hidden="true" />
-      <AlertTitle>
+      <AlertTitle className="flex flex-wrap items-center gap-2">
         Your draft uses {names.draft}. Your live store uses {names.live}.
+        <StateChip doc={chip} />
       </AlertTitle>
       <AlertDescription>
         <p>
@@ -90,7 +158,13 @@ export function ThemeDraftBar({ state, names, role }) {
             </Button>
           </RoleGate>
           {!roleAllows(role, "storefront.publish") ? <span className="self-center text-[0.8125rem] text-muted-foreground">{NO_PUBLISH}</span> : null}
+          {history}
         </div>
+        {design?.schedule ? (
+          <div className="mt-3">
+            <ScheduledNotice schedule={design.schedule} access={{ canPublish }} call={documentsApi.call} onChanged={() => setReads((n) => n + 1)} onPublishNow={openConfirm} onScheduleAgain={() => (openConfirm(), setLater(true))} />
+          </div>
+        ) : null}
       </AlertDescription>
       <AlertDialog open={confirming} onOpenChange={(o) => !busy && setConfirming(o)}>
         <AlertDialogContent data-themes="publish-dialog">
@@ -118,12 +192,19 @@ export function ThemeDraftBar({ state, names, role }) {
               </ul>
             </fieldset>
           ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!busy}>Cancel</AlertDialogCancel>
-            <Button type="button" disabled={!!busy} aria-busy={busy === "publish"} onClick={publish} data-themes-action="publish-confirm">
-              Publish
-            </Button>
-          </AlertDialogFooter>
+          {later ? (
+            <SchedulePickerView value={when} check={pickTime(when)} busy={busy === "publish"} error={laterError} onChange={setWhen} onSchedule={scheduleLater} onCancel={() => setLater(false)} onReload={() => router.refresh()} />
+          ) : (
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={!!busy}>Cancel</AlertDialogCancel>
+              <Button type="button" variant="outline" disabled={!!busy} onClick={() => setLater(true)} data-themes-action="publish-later">
+                {SCHEDULE_WORDS.publishLater}
+              </Button>
+              <Button type="button" disabled={!!busy} aria-busy={busy === "publish"} onClick={publish} data-themes-action="publish-confirm">
+                Publish
+              </Button>
+            </AlertDialogFooter>
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </Alert>

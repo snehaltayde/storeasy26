@@ -29,7 +29,7 @@ export const READ_CONTROLS = [
   { path: "components/admin/subscriptions/SubscriptionTable.js", reason: "the All / Active / Paused / Cancelled filter is links to /admin/subscriptions with a ?status query, and View opens the row's detail sheet (GET /api/admin/subscriptions?id, subscriptions.read); no write", marks: 2 },
   // Phase 5 line 1
   { path: "components/admin/themes/ThemeDetail.js", reason: "Download package is a link to GET /api/admin/themes/[id]?download (storefront.read); no write", marks: 1 },
-  { path: "components/admin/themes/ThemeDraftBar.js", reason: "Preview opens the founder preview of the draft theme (POST /api/admin/preview-session create + showDesign, storefront.read, which writes no store content) in a new tab", marks: 1 },
+  { path: "components/admin/themes/ThemeDraftBar.js", reason: "Preview opens the founder preview of the draft theme (POST /api/admin/preview-session create + showDesign, storefront.read, which writes no store content) in a new tab; History is a link to the design's History in the Studio (a GET)", marks: 2 },
   { path: "components/admin/themes/ThemeLibrary.js", reason: "the Installed / Archived filter is a pair of links to /admin/themes with a ?status query; no write", marks: 2 },
   { path: "components/admin/apps/AppsList.js", reason: "the Installed / Browse tabs (and their list, which Radix makes focusable) only switch the shown tab, and Browse apps switches to the Browse tab; no write", marks: 4 },
   { path: "components/admin/apps/AppCatalog.js", reason: "Open is a link to an installed app's page (a GET)", marks: 1 },
@@ -48,7 +48,9 @@ export const READ_CONTROLS = [
   { path: "components/admin/dashboard/RangeSwitch.js", reason: "the 7/30/90-day links only change ?days= on the dashboard (a GET)", marks: 1 },
   { path: "components/admin/dashboard/SalesSummary.js", reason: "a link to the onboarding page on a store with no orders (a GET)", marks: 1 },
   { path: "components/admin/dashboard/ActionQueue.js", reason: "each row links to the filtered orders list, an order, or Integrations (GETs)", marks: 2 },
-  { path: "components/admin/dashboard/StoreStatus.js", reason: "links to onboarding, the storefront and Publishing (GETs)", marks: 3 },
+  { path: "components/admin/dashboard/StoreStatus.js", reason: "links to onboarding, the storefront and the Publishing card (GETs)", marks: 3 },
+  // Phase 10 line 1: the Dashboard's Publishing card (read-only)
+  { path: "components/admin/dashboard/PublishingCard.js", reason: "each row's Open and History link into that item's own area (GETs); \"N more\" opens the rest of the list in the page (a <details>)", marks: 4 },
   { path: "app/(console)/admin/(authed)/dashboard/error.js", reason: "Try again re-renders the dashboard segment (reset(), a re-read, no write)", marks: 1 },
   // Phase 2 line 4 (offers and bundles)
   { path: "components/admin/offers/OffersList.js", reason: "the state tabs (and their list, which Radix makes focusable) and the name-or-code search filter the loaded offers; \"Try again\" re-reads GET /api/admin/offers; \"Part of bundle\" links to the bundle's page", marks: 5 },
@@ -114,8 +116,6 @@ export const READ_CONTROLS = [
   // Phase 2 line 6 (6c): the preview and Publishing
   { path: "components/admin/editor/PreviewPane.js", reason: "the device widths (and their group, which Radix makes focusable) only resize the frame; Show design changes (and its label) is setShowDesign on the preview session (POST /api/admin/preview-session, storefront.read); Reload reloads the frame or opens an ended session again (the same POST); Open in a new tab is a GET of the store page", marks: 6 },
   { path: "components/admin/editor/publish/RecentlyPublished.js", reason: "Open in the editor is a link to that page in the editor (a GET)", marks: 1 },
-  { path: "components/admin/releases/WaitingList.js", reason: "Open in the editor is a link to that page in the editor (a GET)", marks: 1 },
-  { path: "components/admin/releases/PublishingPage.js", reason: "Try again reads the pages waiting to publish again (listDocuments, a document read)", marks: 1 },
   // Phase 2 line 11: the console's own error page
   { path: "app/(console)/admin/(authed)/error.js", reason: "Try again re-renders the failed page's segment (reset(), a re-read, no write)", marks: 1 },
   // Phase 7 line 1: the Storeasy themes cards
@@ -140,7 +140,7 @@ export const READ_POSTS = [
   // Phase 2 line 7 (test:settings-ui proves the test action writes nothing)
   { page: "/admin/settings/checkout", method: "POST", path: "/api/admin/integrations", body: { action: "test" }, reason: "\"Test keys\": the integrations test action (settings.read), a provider check that stores nothing" },
   { page: "/admin/integrations", method: "POST", path: "/api/admin/integrations", body: { action: "test" }, reason: "a provider's Test: the integrations test action (settings.read), a provider check that stores nothing" },
-  // Phase 2 line 6: the editor's and Publishing's document reads (ops: the
+  // Phase 2 line 6: the editor's document reads (ops: the
   // body's single top-level key must be one of them; never saveDraft), and
   // the preview session (storefront.read in admin-routes.js)
   { page: "/admin/editor", method: "PUT", path: "/api/admin/documents", ops: ["listDocuments", "getDocument", "listHistory", "listProductContent", "listChanges", "openingChecks"], reason: "the editor's reads: the page list, the open document, Earlier versions, the products in the page list, what changed since live and the opening checks (DOCUMENT_READS; support's store never sends saveDraft)" },
@@ -149,7 +149,8 @@ export const READ_POSTS = [
   { page: "/admin/studio", method: "PUT", path: "/api/admin/documents", ops: ["listDocuments", "getDocument", "listHistory", "listProductContent", "listChanges", "openingChecks"], reason: "the studio's reads: the document switcher's list, the open document and the design (DOCUMENT_READS; a read-only studio never sends saveDraft, createDocument or publishSet)" },
   { page: "/admin/studio", method: "POST", path: "/api/admin/preview-session", reason: "the studio preview's session (create, showDesign), storefront.read: it lets this browser see the draft and writes no content" },
   { page: "/admin/editor", method: "POST", path: "/api/admin/preview-session", reason: "the preview's session (create, showDesign, revoke), storefront.read: it lets this browser see the draft and writes no content" },
-  { page: "/admin/releases", method: "PUT", path: "/api/admin/documents", ops: ["listRecentlyPublished", "listDocuments", "getDocument", "listChanges"], reason: "Publishing's reads: recently published, the pages waiting to publish and what changed in each (DOCUMENT_READS)" },
+  // Phase 10 line 1: the draft bar reads the design document (its state chip and schedule)
+  { page: "/admin/themes", method: "PUT", path: "/api/admin/documents", ops: ["getDocument"], reason: "the draft bar's state chip: the design document and its schedule (getDocument, DOCUMENT_READS)" },
 ];
 
 // A READ_POSTS row's body rule: no `body` matches any request; otherwise the
