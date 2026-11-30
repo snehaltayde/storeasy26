@@ -50,6 +50,8 @@ import DocumentEditor from "@/components/admin/editor/DocumentEditor";
 // offers.write) and the actor's role (RoleGate). can.write: false makes the
 // editor's store read-only, so support never sends saveDraft. The generator
 // runs only when can.write.
+// Phase 10 line 2: ?tab=history opens the History tab (Themes, the Dashboard
+// card and the publishing menus link there through lib/admin/area-href.js).
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Editor · Admin", robots: { index: false } };
@@ -139,6 +141,7 @@ export default async function EditorPage({ searchParams }) {
       role={actor?.role ?? null}
       currency={currency}
       startingBrand={startingBrand}
+      tab={query.tab === "history" ? "history" : null}
     />
   );
 }

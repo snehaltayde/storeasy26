@@ -58,7 +58,10 @@ export const SUPPORT_PROBES = Object.freeze([
   { ...DOC("listDocuments", true), keys: ["ok", "documents"] },
   { ...DOC("getDocument", (ctx) => ctx.docId), keys: ["ok", "document"] },
   { ...DOC("getDocument", (ctx) => ctx.bDocId), name: "documents getDocument (store B's document)", status: 404, keys: ["error", "code"], note: "another store's document id is not on this store" },
-  { ...DOC("listHistory", (ctx) => ctx.docId), keys: ["ok", "versions"] },
+  { ...DOC("listHistory", (ctx) => ctx.docId), keys: ["ok", "versions", "events", "more"] },
+  // Phase 10 line 2: History's compare (store B's version id is not on A, even with A's document)
+  { ...DOC("compareVersion", (ctx) => ({ id: ctx.docId, versionId: ctx.versionId })), keys: ["ok", "base", "same", "rows", "noLive"] },
+  { ...DOC("compareVersion", (ctx) => ({ id: ctx.docId, versionId: ctx.bVersionId })), name: "documents compareVersion (store B's version)", status: 404, keys: ["error", "code"], note: "another store's version id is not this document's" },
   { ...DOC("listRecentlyPublished", true), keys: ["ok", "rows"] },
   { ...DOC("listChanges", (ctx) => ctx.docId), keys: ["ok", "firstPublish", "rows", "sections"] },
   { ...DOC("listProductContent", true), keys: ["ok", "items", "nextCursor", "counts"] },

@@ -447,8 +447,41 @@ await t("Phase 10 rendered: the chip for every role; the Publishing menu only fo
   eq(Pubs.lastUndoOf([{ documentId: "doc_x", canUndo: true, undo: {} }, { documentId: "doc_about", label: "About us", canUndo: true, undo: { id: "doc_about", revision: 4, logId: "log_2" } }], "doc_about"), { kind: "one", label: "About us", undo: { id: "doc_about", revision: 4, logId: "log_2" } }, "Undo last publish targets this document's newest undoable row:");
   const chip = Pubs.chipDocOf(doc, { draftHash: "h3" });
   eq([chip.live, chip.unpublishedChanges], [true, false], "the open store's draft wins:");
-  // the Design tab targets doc_design
-  ok(/targetId=\{tab === "design" \? "doc_design"/.test(readFileSync(join(ROOT, "components/admin/studio/Studio.js"), "utf8")), "the Design tab's controls are doc_design's");
+  // the Design tab targets doc_design (Phase 10 line 2: through studioTargetOf, with History)
+  eq(StudioMod.studioTargetOf({ tab: "design", openId: "doc_about" }), "doc_design", "the Design tab's controls are doc_design's:");
+  ok(/targetId=\{targetId\}/.test(readFileSync(join(ROOT, "components/admin/studio/Studio.js"), "utf8")), "the top bar gets the studio's target");
+});
+
+// Phase 10 line 2: the rail's History tab
+const HistoryRail = (await loadShell(join(ROOT, "components/admin/studio/HistoryRail.js"))).default;
+await t("Phase 10 line 2: History follows the open document, and doc_design when the Design tab was in use (also from the Design tab's own menu)", () => {
+  eq(StudioMod.studioTargetOf({ tab: "history", railBase: "sections", openId: "doc_about" }), "doc_about", "History after Sections: the open page:");
+  eq(StudioMod.studioTargetOf({ tab: "history", railBase: "design", openId: "doc_about" }), "doc_design", "History after Design: the design:");
+  eq(StudioMod.studioTargetOf({ tab: "sections", railBase: "design", openId: "doc_about" }), "doc_about", "back on Sections:");
+  eq(StudioMod.studioTargetOf({ tab: "history", railBase: "sections", openId: "doc_design" }), "doc_design", "?doc=doc_design&tab=history:");
+  eq(StudioMod.STUDIO_TABS.map((x) => x.id), ["sections", "design", "history"], "rail tabs:");
+  ok(StudioMod.STUDIO_PANES.some((p) => p.id === "history"), "a History pane on small screens");
+  const api = { call: async () => ({ ok: true, data: { ok: true, versions: [], events: [], more: false } }) };
+  for (const role of ["owner", "staff", "support"]) {
+    const rail = renderToStaticMarkup(React.createElement(HistoryRail, { studio: { ...studioFor(role), api }, targetId: "doc_design" }));
+    ok(rail.includes('data-history="doc_design"'), `${role}: the design's History`);
+    ok(!/Restore/.test(rail), `${role}: nothing to restore before a row is picked`);
+  }
+});
+
+await t("Phase 10 line 2 rendered: ?tab=history opens the rail's History tab for every role (a read: the tab is a marked control)", () => {
+  for (const role of ["owner", "staff", "support"]) {
+    const html = renderToStaticMarkup(React.createElement(StudioMod.default, { document: { id: "doc_home", type: "home", label: "Home page" }, can: can(role), role, tab: "history" }));
+    ok(/data-studio-tab="history"[^>]*data-read-control=""|data-read-control=""[^>]*data-studio-tab="history"/.test(html) || (html.includes('data-studio-tab="history"') && html.includes("data-read-control")), `${role}: the History tab`);
+    ok(html.includes('data-studio-panel="history"'), `${role}: the History panel is the open one`);
+    ok(/aria-selected="true"[^>]*data-studio-tab="history"/.test(html), `${role}: History selected`);
+  }
+  const plain = renderToStaticMarkup(React.createElement(StudioMod.default, { document: { id: "doc_home", type: "home", label: "Home page" }, can: can("owner"), role: "owner" }));
+  ok(plain.includes('data-studio-panel="sections"'), "without ?tab the rail opens on Sections");
+  // the publishing menu's History opens the tab in place inside the studio
+  const m = renderToStaticMarkup(React.createElement(Pubs.StudioPublishingView, { doc: { id: "doc_about", type: "page", label: "About us", revision: 4, draftHash: "h4", publishedVersionId: "ver_1", publishedHash: "h3", undoneVersionId: null, schedule: null }, can: { write: true, publish: true }, call: async () => ({}), onHistory() {} }));
+  ok(m.includes("data-studio-pub-menu"), "the menu is there");
+  ok(/onHistory\(\)/.test(readFileSync(join(ROOT, "components/admin/studio/StudioPublishing.js"), "utf8")) && /onHistory=\{studio\?\.openHistory\}/.test(readFileSync(join(ROOT, "components/admin/studio/StudioTopBar.js"), "utf8")), "History in the menu calls the studio's openHistory");
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

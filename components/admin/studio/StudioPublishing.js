@@ -57,7 +57,7 @@ const ITEM = "h-8 w-full justify-start gap-2 px-2 font-normal pointer-coarse:h-1
 // notice takes a full row under the bar instead of squeezing the controls.
 //   publishSlot   the top bar's Publish button (publishers only); with the
 //                 menu it forms one split button: [Publish | v]
-export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = null, call, onPublish, onPublishLater, onChanged, publishSlot = null }) {
+export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = null, call, onPublish, onPublishLater, onChanged, onHistory = null, publishSlot = null }) {
   const chip = chipDocOf(doc, { draftHash });
   const publish = can.publish === true;
   const access = { canPublish: publish };
@@ -104,7 +104,14 @@ export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = n
                 <Separator className="my-1" />
                 <Link
                   href={areaHref(doc, { tab: "history" })}
-                  onClick={() => setOpen(false)}
+                  onClick={(e) => {
+                    setOpen(false);
+                    // Phase 10 line 2: inside the studio, the rail's History tab opens in place
+                    if (onHistory) {
+                      e.preventDefault();
+                      onHistory();
+                    }
+                  }}
                   className="flex h-8 items-center gap-2 rounded-md px-2 text-[0.8125rem] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10 [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
                   data-studio-menu="history"
                 >
@@ -126,7 +133,7 @@ export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = n
 }
 
 // targetId: the document the studio shows; version: bumps after a publish
-export default function StudioPublishing({ api, targetId, draftHash = null, can = {}, version = 0, onPublish, onPublishLater, onChanged, publishSlot = null }) {
+export default function StudioPublishing({ api, targetId, draftHash = null, can = {}, version = 0, onPublish, onPublishLater, onChanged, onHistory = null, publishSlot = null }) {
   const [doc, setDoc] = useState(null);
   const [undo, setUndo] = useState(null);
   const [tick, setTick] = useState(0);
@@ -147,5 +154,5 @@ export default function StudioPublishing({ api, targetId, draftHash = null, can 
     setTick((t) => t + 1);
     onChanged?.();
   };
-  return <StudioPublishingView doc={doc} draftHash={draftHash} can={can} undo={undo} call={api?.call} onPublish={onPublish} onPublishLater={onPublishLater} onChanged={changed} publishSlot={publishSlot} />;
+  return <StudioPublishingView doc={doc} draftHash={draftHash} can={can} undo={undo} call={api?.call} onPublish={onPublish} onPublishLater={onPublishLater} onChanged={changed} onHistory={onHistory} publishSlot={publishSlot} />;
 }

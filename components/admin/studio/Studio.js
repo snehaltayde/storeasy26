@@ -12,6 +12,8 @@ import { createStudioModel, orderMessage, restoreOps } from "./studioModel";
 import StudioTopBar from "./StudioTopBar";
 import SectionsRail from "./SectionsRail";
 import DesignRail, { designStoreFor } from "./DesignRail";
+import HistoryRail from "./HistoryRail";
+import { historyTarget } from "../history/historyModel";
 
 // Phase 6 step 0 (docs/plans/phase-6.md): the studio's shell. A full-screen
 // frame over the console: top bar, a left rail with two tabs (Sections,
@@ -24,15 +26,19 @@ import DesignRail, { designStoreFor } from "./DesignRail";
 // storefront.publish). Without write the api is readOnlyApi and the store is
 // read-only, so no documents write ever leaves the browser (support,
 // operator support); without publish (staff) there is no Publish control.
+// Phase 10 line 2: History, the open document's (or the design's, when the
+// Design tab was in use: historyTarget). ?tab=history opens it.
 export const STUDIO_TABS = Object.freeze([
   { id: "sections", words: "Sections" },
   { id: "design", words: "Design" },
+  { id: "history", words: "History" },
 ]);
 // below 1024px the rails become tabs (Phase 6 line 1 feature 1)
 export const STUDIO_PANES = Object.freeze([
   { id: "sections", words: "Sections" },
   { id: "edit", words: "Edit" },
   { id: "design", words: "Design" },
+  { id: "history", words: "History" },
   { id: "preview", words: "Preview" },
 ]);
 export const STUDIO_WORDS = Object.freeze({
@@ -71,15 +77,22 @@ export function previewWhileSaving(view, save) {
   return { ...view, label: "Updating", words: null };
 }
 
+// Phase 10 line 2: the document the top bar's publishing menu and the History
+// tab are about: doc_design on the Design tab, and on History when Design was
+// the rail tab in use (railBase); else the open document
+export function studioTargetOf({ tab = "sections", railBase = "sections", openId = null } = {}) {
+  return historyTarget({ base: tab === "history" ? railBase : tab, openId });
+}
+
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const noSub = () => () => {};
 const noState = () => null;
 
 // The layout, all props (rendered on its own in test-studio).
-export function StudioView({ topBar = null, note = null, readOnly = false, tab = "sections", onTab, pane = "preview", onPane, sections = null, design = null, preview = null, inspector = null }) {
+export function StudioView({ topBar = null, note = null, readOnly = false, tab = "sections", onTab, pane = "preview", onPane, sections = null, design = null, history = null, preview = null, inspector = null }) {
   // small screens show one pane at a time; from lg all three columns show
   const shown = (id) => (pane === id ? "flex" : "hidden");
-  const railPane = pane === "sections" || pane === "design";
+  const railPane = pane === "sections" || pane === "design" || pane === "history";
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground" data-studio="" data-studio-readonly={readOnly ? "" : undefined}>
       {topBar}
@@ -88,7 +101,7 @@ export function StudioView({ topBar = null, note = null, readOnly = false, tab =
           {note}
         </Notice>
       )}
-      <div role="tablist" aria-label="Studio panes" className="grid grid-cols-4 gap-1 border-b border-border p-2 lg:hidden" data-studio-panes="">
+      <div role="tablist" aria-label="Studio panes" className="grid grid-cols-5 gap-1 border-b border-border p-2 lg:hidden" data-studio-panes="">
         {STUDIO_PANES.map((p) => (
           <Button
             key={p.id}
@@ -100,7 +113,7 @@ export function StudioView({ topBar = null, note = null, readOnly = false, tab =
             aria-selected={pane === p.id}
             onClick={() => {
               onPane?.(p.id);
-              if (p.id === "sections" || p.id === "design") onTab?.(p.id);
+              if (p.id === "sections" || p.id === "design" || p.id === "history") onTab?.(p.id);
             }}
             data-studio-pane={p.id}
             data-read-control=""
@@ -119,7 +132,7 @@ export function StudioView({ topBar = null, note = null, readOnly = false, tab =
             ))}
           </div>
           <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto p-3" data-studio-panel={tab}>
-            {tab === "design" ? design : sections}
+            {tab === "design" ? design : tab === "history" ? history : sections}
           </div>
         </aside>
         <main className={`${shown("preview")} min-h-0 min-w-0 flex-col p-3 lg:flex`} data-studio-preview="">
@@ -133,7 +146,7 @@ export function StudioView({ topBar = null, note = null, readOnly = false, tab =
   );
 }
 
-export default function Studio({ document: entry, note = null, can = {}, role = null, startingBrand = null, api: givenApi = documentsApi }) {
+export default function Studio({ document: entry, note = null, can = {}, role = null, startingBrand = null, tab: startTab = null, api: givenApi = documentsApi }) {
   const canWrite = can?.write === true;
   const canPublish = canWrite && can?.publish === true;
   const api = useMemo(() => (canWrite ? givenApi : readOnlyApi(givenApi)), [givenApi, canWrite]);
@@ -143,8 +156,15 @@ export default function Studio({ document: entry, note = null, can = {}, role = 
   const [store, setStore] = useState(null);
   const [load, setLoad] = useState({ status: "loading" });
   const [selection, setSelection] = useState(null);
-  const [tab, setTab] = useState("sections");
-  const [pane, setPane] = useState("preview");
+  const [tab, setTabState] = useState(startTab === "history" ? "history" : "sections");
+  // the rail tab History follows: Sections (the open document) or Design (doc_design)
+  const [railBase, setRailBase] = useState("sections");
+  const [pane, setPane] = useState(startTab === "history" ? "history" : "preview");
+  const [restored, setRestored] = useState(0);
+  const setTab = useCallback((t) => {
+    if (t === "sections" || t === "design") setRailBase(t);
+    setTabState(t);
+  }, []);
   const [previewView, setPreviewView] = useState(null);
   const [published, setPublished] = useState(null);
   const storeRef = useRef(null);
@@ -308,7 +328,13 @@ export default function Studio({ document: entry, note = null, can = {}, role = 
     redo: () => step("redo"),
     post,
     startingBrand: isObj(startingBrand) ? startingBrand : null,
+    openHistory: () => {
+      setTab("history");
+      setPane("history");
+    },
   };
+  // the document History and the top bar's publishing menu are about
+  const targetId = studioTargetOf({ tab, railBase, openId: state?.id || null });
   const context = {
     readOnlyReason: lockedWords,
     collections: [],
@@ -355,9 +381,10 @@ export default function Studio({ document: entry, note = null, can = {}, role = 
       onTab={setTab}
       pane={pane}
       onPane={setPane}
-      topBar={<StudioTopBar studio={studio} label={label} statusLine={statusLine} onPublish={publish} published={published} targetId={tab === "design" ? "doc_design" : state?.id || null} />}
+      topBar={<StudioTopBar studio={studio} label={label} statusLine={statusLine} onPublish={publish} published={published} refresh={restored} targetId={targetId} />}
       sections={<SectionsRail studio={studio} />}
       design={<DesignRail studio={studio} />}
+      history={<HistoryRail studio={studio} targetId={targetId} onRestored={() => setRestored((n) => n + 1)} />}
       inspector={inspector}
       preview={
         <PreviewPane

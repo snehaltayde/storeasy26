@@ -1040,16 +1040,16 @@ await t("P4-FIX5 rendered: during a switch from product A to B the actions bar a
   const a = snap({ id: "doc_prod_aaaaaaaaaaaaaaaa", type: "product_content", body: { type: "product_content", settings, sections: [] }, document: { id: "doc_prod_aaaaaaaaaaaaaaaa", type: "product_content", label: "Alpha mine", entityId: "gid://shopify/Product/1", access: { canPublish: true, reason: null } } });
   const bEntry = { id: "doc_prod_bbbbbbbbbbbbbbbb", type: "product_content", label: "Beta", slug: null };
   const beta = { inShopify: true, shopify: { title: "Beta", handle: "beta", description_html: "", vendor: "", product_type: "", gallery: [] }, titleEditable: true };
-  const versions = { status: "ready", rows: [], message: null };
-  const moving = view({ entry: bEntry, state: a, entity: beta, versions });
+  const history = true; // Phase 10 line 2: the History tab, open
+  const moving = view({ entry: bEntry, state: a, entity: beta, history });
   ok(textOf(moving).includes("Opening Beta"), "the editor says it is opening B");
   ok(!/data-editor-actions=""/.test(moving), "no actions bar while B loads");
-  ok(!/data-versions-toggle=""/.test(moving), "no Earlier versions button while B loads");
-  ok(!/data-earlier-versions-panel=""/.test(moving), "no Earlier versions panel while B loads");
+  ok(!/data-history-tab=""/.test(moving), "no History tab while B loads");
+  ok(!/data-history-panel=""/.test(moving), "no History panel while B loads");
   // the same view with A as the entry shows both (the check above is not vacuous)
-  const settled = view({ entry: entryOf(a), state: a, entity: { ...beta, shopify: { ...beta.shopify, title: "Alpha" } }, versions });
+  const settled = view({ entry: entryOf(a), state: a, entity: { ...beta, shopify: { ...beta.shopify, title: "Alpha" } }, history });
   ok(/data-editor-actions=""/.test(settled), "A's actions bar when A is the entry");
-  ok(/data-earlier-versions-panel=""/.test(settled), "A's Earlier versions panel when A is the entry");
+  ok(/data-history-panel=""/.test(settled), "A's History panel when A is the entry");
 });
 
 // edge safety and imports

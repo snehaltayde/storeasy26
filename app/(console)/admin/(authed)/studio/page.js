@@ -58,5 +58,6 @@ export default async function StudioPage({ searchParams }) {
   if (ENTITY_TYPES.has(entry.document?.type)) redirect(editorHref(entry.document.id));
   if (can.write && noHome) redirect("/admin/editor");
 
-  return <Studio document={entry.document} note={entry.note} can={can} role={actor?.role ?? null} startingBrand={startingBrand} />;
+  // Phase 10 line 2: ?tab=history opens the rail's History tab
+  return <Studio document={entry.document} note={entry.note} can={can} role={actor?.role ?? null} startingBrand={startingBrand} tab={query.tab === "history" ? "history" : null} />;
 }

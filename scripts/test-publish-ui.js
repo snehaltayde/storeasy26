@@ -96,7 +96,6 @@ const PUB = join(ROOT, "components/admin/editor/publish");
 const Panel = await loadJsx(join(PUB, "PublishPanel.js"));
 const Undo = await loadJsx(join(PUB, "UndoNotice.js"));
 const Offline = await loadJsx(join(PUB, "TakeOfflineConfirm.js"));
-const Earlier = await loadJsx(join(PUB, "EarlierVersions.js"));
 const Recent = await loadJsx(join(PUB, "RecentlyPublished.js"));
 const html = (el) => renderToStaticMarkup(el);
 const h = React.createElement;
@@ -661,22 +660,7 @@ await t("RecentlyPublished hides Undo when canUndo is false, shows the offline n
   plain(html(h(Recent.default, { rows: [], call: async () => ({}) })), "empty list");
 });
 
-await t("EarlierVersions shows 'Saved before Undo' and 'Kept from another tab' versions, each with Restore", async () => {
-  const versions = [
-    { id: "ver_3", kind: "undo_saved", createdAt: "2026-11-03T09:00:00.000Z", by: "Asha", note: "Saved before Undo", live: false },
-    { id: "ver_2", kind: "undo_saved", createdAt: "2026-11-02T12:00:00.000Z", by: "Asha", note: "Kept from another tab", live: false },
-    ...clone(SHAPES.listHistory.outcomes.ok.body.versions),
-    { id: "ver_0", kind: "checkpoint", createdAt: "2026-11-01T08:00:00.000Z", by: "Someone on your team", note: null, live: false },
-  ];
-  const page = html(h(Earlier.default, { versions, timeZone: "UTC", onRestore: async () => ({ ok: true }) }));
-  const text = plain(page, "earlier versions");
-  for (const w of ["Saved before Undo", "Kept from another tab", "Published", "Live now", "Saved while you edited", "3 Nov, 09:00", M.WORDS.restoreNote]) ok(text.includes(w), `${w}: ${text}`);
-  eq((page.match(/>Restore to draft</g) || []).length, 4, "a Restore on each:");
-  const rows = M.historyRowsOf(versions, { timeZone: "UTC" });
-  plain(`<p>${M.restoreOutcomeOf({ ok: true }, rows[0]).words}</p>`, "restored words");
-  eq(M.restoreOutcomeOf({ error: true, message: "This page no longer exists." }, rows[0]).words, "This page no longer exists.", "a refusal's words:");
-  ok(textOf(html(h(Earlier.default, { versions: [] }))).includes(M.WORDS.historyEmpty), "empty");
-});
+// Phase 10 line 2: Earlier versions became the History tab (scripts/test-document-history.js)
 
 await t("listChanges outcomes render in the review: rows, first publish, refusals", async () => {
   for (const [name, outcome] of Object.entries(SHAPES.listChanges.outcomes)) {

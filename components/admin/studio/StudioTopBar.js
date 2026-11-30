@@ -83,7 +83,7 @@ export function allStores(list) {
   };
 }
 
-export default function StudioTopBar({ studio, label = "", statusLine = null, onPublish, published = null, targetId = null }) {
+export default function StudioTopBar({ studio, label = "", statusLine = null, onPublish, published = null, targetId = null, refresh = 0 }) {
   const router = useRouter();
   const can = studio?.can || {};
   const h = studio?.history || { undo: 0, redo: 0 };
@@ -203,7 +203,8 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
         targetId={targetId || openId || null}
         draftHash={(targetId || openId) === openId ? studio?.state?.draftHash ?? null : null}
         can={can}
-        version={version + (published ? 1 : 0)}
+        version={version + (published ? 1 : 0) + refresh}
+        onHistory={studio?.openHistory}
         onPublish={() => startPublish(false)}
         onPublishLater={() => startPublish(true)}
         onChanged={() => setVersion((v) => v + 1)}

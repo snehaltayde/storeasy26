@@ -32,7 +32,6 @@
 //                                    unknown publish check)
 //   createUndoFlow(deps)             Undo, whole-set Undo and take offline:
 //                                    a dry run first, then the confirm
-//   historyRowsOf(versions)          Earlier versions rows
 //   recentGroupsOf(rows)             Recently published rows, grouped by set
 import { documentType, fieldAnchor } from "../../../../lib/registry/index.js"; // relative, so plain node loads it
 import { isLiveRowType } from "../../../../lib/registry/document-types.js";
@@ -104,9 +103,6 @@ export const WORDS = Object.freeze({
   offlineNoLinkers: "No live page links to it.",
   offlineConfirm: "Take it offline",
   undoOfflineTitle: (label) => `Undo takes ${q(label)} offline`,
-  restore: "Restore to draft",
-  restoreNote: "Restoring puts this version in your draft. It doesn't go live until you publish.",
-  historyEmpty: "No earlier versions yet. Each publish and each pause in your editing keeps one.",
   recentEmpty: "Nothing has been published yet.",
   openInEditor: "Open in the editor",
   // P3-FIX3
@@ -175,8 +171,6 @@ export function actionLabel(action, { offerSize = 2 } = {}) {
   }
 }
 export const ACTION_TYPES = Object.freeze(["hideSection", "removeSection", "removeItem", "publishBoth", "openField"]);
-
-const KIND_WORDS = { published: "Published", checkpoint: "Saved while you edited", undo_saved: "Kept for you", migrated: "Moved to the new editor" };
 
 // "2 Nov, 10:00". timeZone is for tests and for a store's own zone.
 export function when(iso, { timeZone } = {}) {
@@ -1084,26 +1078,7 @@ export function createUndoFlow(deps = {}) {
   };
 }
 
-// ---- Earlier versions ------------------------------------------------------------------
-
-// listHistory versions as rows. A kept version shows its own note ("Saved
-// before Undo", "Kept from another tab"); `by` is already a plain name.
-export function historyRowsOf(versions, { timeZone } = {}) {
-  return (Array.isArray(versions) ? versions : []).map((v) => ({
-    id: v.id,
-    title: v.kind === "undo_saved" && v.note ? v.note : KIND_WORDS[v.kind] || "Saved",
-    note: v.kind !== "undo_saved" && v.note ? v.note : null,
-    when: when(v.createdAt, { timeZone }),
-    by: v.by || null,
-    live: v.live === true,
-    kind: v.kind,
-  }));
-}
-
-export function restoreOutcomeOf(result, row) {
-  if (result?.ok) return { ok: true, words: `Your draft is now the version from ${row?.when || "then"}. It isn't live until you publish.` };
-  return { ok: false, words: result?.message || "Something went wrong on our side, so nothing was restored. Try again." };
-}
+// (Phase 10 line 2: the History tab's rows are components/admin/history/historyModel.js)
 
 // ---- Recently published ----------------------------------------------------------------
 

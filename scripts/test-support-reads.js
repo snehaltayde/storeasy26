@@ -446,6 +446,11 @@ const installed = await call("owner", "apps", "POST", { body: { install: { plugi
 CTX.installId = installed.body?.install?.id ?? (await call("owner", "apps", "GET")).body?.installs?.find((i) => i.pluginId === "trust-badges")?.id;
 await t("owner: Trust badges is installed (the blocks probe's install)", () => ok(/^pin_[0-9a-f]{16}$/.test(String(CTX.installId)), `install: ${installed.text?.slice(0, 200)}`));
 
+// Phase 10 line 2: a version of A's page (compareVersion) and one of B's (404 on A)
+CTX.versionId = (await call("owner", "documents", "PUT", { body: { listHistory: CTX.docId } })).body?.versions?.[0]?.id ?? "ver_missing";
+CTX.bVersionId = (await call("owner-b", "documents", "PUT", { body: { listHistory: CTX.bDocId }, host: b.tenant.domains[0] })).body?.versions?.[0]?.id ?? "ver_missing_b";
+await t("owner: A and B each have a version for the compare probes", () => ok(/^ver_/.test(CTX.versionId) && /^ver_/.test(CTX.bVersionId) && CTX.versionId !== CTX.bVersionId, `${CTX.versionId} ${CTX.bVersionId}`));
+
 // --- every probe as every least-trusted caller -----------------------------------------
 const results = {}; // caller -> probe name -> response
 for (const caller of CALLERS) {

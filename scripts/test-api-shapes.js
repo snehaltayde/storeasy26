@@ -197,7 +197,7 @@ check("SHAPES_VERSION is 1 and every operation is well formed", () => {
 // The operations the plan names for phase 3 (P3-COMMIT brief, part 7).
 check("every operation of today and of phase 3 has its entry", () => {
   const want = [
-    "getDocument", "listDocuments", "listHistory", "createDocument", "saveDraft", "discardDraft", "restoreVersion", "archive", "publish", "publishSet",
+    "getDocument", "listDocuments", "listHistory", "compareVersion", "createDocument", "saveDraft", "discardDraft", "restoreVersion", "archive", "publish", "publishSet",
     "unpublish", "undo", "undoSet", "listRecentlyPublished", "listChanges", "keepLiveSection", "keepAsEarlierDraft",
     // P4-LIVEROW
     "openEntityContent", "resolveShopifyChange", "discardOrphanEdits",
@@ -533,9 +533,12 @@ check("getDocument and listDocuments rows match service.js, plus access", () => 
 });
 
 check("listHistory versions match versions.js listVersions()", () => {
-  const row = literalKeys(versionsSource, "return r.rows.map((v) => ({", 4);
+  const row = literalKeys(versionsSource, "const versions = rows.map((v) => ({", 4);
   sameList(Object.keys(SHAPES.listHistory.outcomes.ok.body.versions[0]), row, "listHistory version");
-  sameList(Object.keys(SHAPES.listHistory.outcomes.ok.body), ["ok", "versions"], "listHistory 200");
+  // Phase 10 line 2: the events between them, and whether an older page exists
+  const ev = literalKeys(versionsSource.slice(versionsSource.indexOf("export async function listEvents(")), "return r.rows.map((e) => ({", 4);
+  sameList(Object.keys(SHAPES.listHistory.outcomes.ok.body.events[0]), ev, "listHistory event");
+  sameList(Object.keys(SHAPES.listHistory.outcomes.ok.body), ["ok", "versions", "events", "more"], "listHistory 200");
 });
 
 check("draft writes answer { ok, document, issues }", () => {

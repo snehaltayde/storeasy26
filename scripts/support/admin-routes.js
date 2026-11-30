@@ -90,6 +90,10 @@ export const ADMIN_ROUTES = Object.freeze([
   { path: "documents", method: "PUT", variant: "listRecentlyPublished", action: "storefront.read", via: DOCS, crossOrigin: "read", probe: { body: { listRecentlyPublished: true } } },
   { path: "documents", method: "PUT", variant: "listChanges", action: "storefront.read", via: DOCS, crossOrigin: "read", probe: { body: { listChanges: "doc_missing" } } },
   { path: "documents", method: "PUT", variant: "listProductContent", action: "storefront.read", via: DOCS, crossOrigin: "read", probe: { body: { listProductContent: true } } },
+  // Phase 10 line 2: History's compare (lib/documents/changes.js)
+  { path: "documents", method: "PUT", variant: "compareVersion", action: "storefront.read", via: DOCS, crossOrigin: "read", probe: { body: { compareVersion: { id: "doc_missing", versionId: "ver_missing" } } } },
+  // restore is a write (staff yes, support 403)
+  { path: "documents", method: "PUT", variant: "restoreVersion", action: "storefront.write", via: DOCS, probe: { body: { restoreVersion: { id: "doc_missing", versionId: "ver_missing" }, revision: 1 } } },
   { path: "documents", method: "PUT", variant: "openingChecks", action: "storefront.read", via: DOCS, crossOrigin: "read", probe: { body: { openingChecks: true } } },
   { path: "documents", method: "PUT", variant: "saveDraft", action: "storefront.write", via: DOCS, probe: { body: { saveDraft: { id: "doc_missing", body: {} }, revision: 1 } } },
   { path: "documents", method: "PUT", variant: "archive", action: "storefront.write", via: DOCS, probe: { body: { archive: "doc_missing", revision: 1 } } },

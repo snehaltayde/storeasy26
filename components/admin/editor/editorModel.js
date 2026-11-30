@@ -304,7 +304,7 @@ export const storeDocument = (s) => ({ ...(s.document || {}), id: s.id, type: s.
 // every other op (archive, createDocument, startMissing, undoSet, …) is
 // refused here with READ_ONLY, so nothing reaches the server
 // (test-editor-ui pins STORE_CALL_READS ⊆ DOCUMENT_READS).
-export const STORE_CALL_READS = Object.freeze(["getDocument", "listDocuments", "listHistory", "listChanges", "listProductContent", "openingChecks", "listRecentlyPublished"]);
+export const STORE_CALL_READS = Object.freeze(["getDocument", "listDocuments", "listHistory", "compareVersion", "listChanges", "listProductContent", "openingChecks", "listRecentlyPublished"]);
 const READ_ONLY_REFUSAL = Object.freeze({ ok: false, error: true, code: "READ_ONLY", message: "You can look at this page but not change it." });
 // documentsApi for someone who may only read (support): call() sends only
 // STORE_CALL_READS and answers READ_ONLY to anything else, without a request;

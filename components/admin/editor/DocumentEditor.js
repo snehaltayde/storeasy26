@@ -20,7 +20,7 @@ import { MediaPicker } from "../shared/MediaPicker";
 import { fetchRefs } from "../shared/RefPicker";
 import { PublishPanelView } from "./publish/PublishPanel";
 import UndoNotice from "./publish/UndoNotice";
-import EarlierVersions from "./publish/EarlierVersions";
+import HistoryPanel from "../history/HistoryPanel";
 import StateChip from "./publish/StateChip";
 import ScheduledNotice from "./publish/ScheduledNotice";
 import { createPublishFlow, WORDS as PUBLISH_WORDS } from "./publish/publishModel";
@@ -59,7 +59,7 @@ import { pickedBundleIds, bundlesWithPending } from "./fields/inspectorModel.js"
 //                                 store operations: editorModel)
 //   publishing                    PublishPanel's view with a flow whose call
 //                                 is the store's (editorModel.createStoreCall),
-//                                 UndoNotice, take offline, Earlier versions
+//                                 UndoNotice, take offline, History (components/admin/history)
 //   the switcher                  every document, products listed
 // The interaction rules are in editorModel.js (pure, unit-tested). This file
 // only holds React state and browser events.
@@ -157,7 +157,7 @@ export function EditorView({
   publish = null,
   blocked = null,
   goBack = null,
-  versions = null,
+  history = false,
   busyOpen = null,
   call = null,
   pickImage = null,
@@ -318,8 +318,8 @@ export function EditorView({
         <UndoNotice target={{ kind: "offline", label, id: state.id, revision: state.revision }} label="Take this page offline" call={call} access={access} onUndone={on.afterUndo} />
       )}
 
-      <Button size="sm" variant="ghost" onClick={on.toggleVersions} data-versions-toggle="" data-read-control="">
-        {versions ? "Hide earlier versions" : "Earlier versions"}
+      <Button size="sm" variant={history ? "secondary" : "ghost"} aria-pressed={history} onClick={on.toggleHistory} data-history-tab="" data-read-control="">
+        {history ? "Hide history" : "History"}
       </Button>
       {schedule && (
         <div className="basis-full">
@@ -487,10 +487,11 @@ export function EditorView({
             <span data-switch-note="">{switchNote}</span>
           </Notice>
         )}
-        {ready && versions && (
-          <section aria-label="Earlier versions" className="max-h-72 overflow-y-auto rounded-lg border border-border bg-card p-3" data-earlier-versions-panel="">
-            {versions.status === "loading" ? <p className="text-[13px] text-muted-foreground">Loading earlier versions…</p> : <EarlierVersions versions={versions.rows} onRestore={canWrite ? on.restore : undefined} message={versions.message} />}
-          </section>
+        {ready && history && state?.id && (
+          // Phase 10 line 2: the History tab (replaces Earlier versions)
+          <div className="max-h-96 overflow-y-auto rounded-lg border border-border bg-card p-3" data-history-panel="">
+            <HistoryPanel documentId={state.id} call={call} canRestore={canWrite} onRestore={canWrite ? on.restore : undefined} />
+          </div>
         )}
         <div className="flex items-center gap-2 md:hidden">
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={tab} onValueChange={(v) => v && on.setPane?.(v)} aria-label="Show" className="w-full" data-editor-tabs="" data-read-control="">
@@ -537,7 +538,7 @@ export function EditorView({
 //                  can.write false: the store is read-only (no saveDraft is
 //                  ever sent, not even the keepalive on pagehide)
 //   role           the actor's role, for RoleGate
-export default function DocumentEditor({ document: entry, note = null, entity: entityProp = null, readOnly = null, can = {}, role = null, currency = undefined, startingBrand = null, api: givenApi = documentsApi }) {
+export default function DocumentEditor({ document: entry, note = null, entity: entityProp = null, readOnly = null, can = {}, role = null, currency = undefined, startingBrand = null, tab: startTab = null, api: givenApi = documentsApi }) {
   // Phase 2 line 6 review: one read-only guard for every direct call below
   // (createDocument, archive, the missing singleton's start, …): without
   // storefront.write only the document reads leave the browser
@@ -557,7 +558,8 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
   const [blocked, setBlocked] = useState(null);
   const [switchNote, setSwitchNote] = useState(null);
   const [goBack, setGoBack] = useState(null);
-  const [versions, setVersions] = useState(null);
+  // Phase 10 line 2: the History tab (?tab=history opens it)
+  const [history, setHistory] = useState(startTab === "history");
   const [busyOpen, setBusyOpen] = useState(null);
   const [mounted, setMounted] = useState(false);
   const [previewRetries, setPreviewRetries] = useState(0);
@@ -915,24 +917,15 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
         await refreshDocs();
         openDocument(r?.ok ? r.data?.document?.id || "doc_home" : "doc_home");
       },
-      openEarlierVersions: () => toggleVersions(true),
+      openEarlierVersions: () => setHistory(true),
     },
   };
 
-  // ---- earlier versions, go back to live ----
-  async function toggleVersions(force) {
-    if (versions && force !== true) return setVersions(null);
-    const s = storeRef.current;
-    if (!s) return;
-    setVersions({ status: "loading" });
-    const r = await api.call("listHistory", s.getState().id);
-    setVersions({ status: "ready", rows: r?.ok ? r.data.versions : [], message: r?.ok ? null : r?.message });
-  }
-  async function restore(row) {
+  // ---- History (restore as draft), go back to live ----
+  async function restore(versionId) {
     const s = storeRef.current;
     if (!s) return null;
-    const r = await s.restoreVersion(row.id);
-    return r;
+    return s.restoreVersion(versionId);
   }
 
   // ---- edits ----
@@ -1026,7 +1019,7 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
       publish={publish}
       blocked={blocked}
       goBack={goBack}
-      versions={versions}
+      history={history}
       busyOpen={busyOpen}
       call={call}
       pickImage={picker.pick}
@@ -1114,7 +1107,7 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
         restore,
         toggleSwitcher: () => setShowSwitcher((v) => !v),
         togglePreview: () => setPreviewOpen((v) => !v),
-        toggleVersions: () => toggleVersions(),
+        toggleHistory: () => setHistory((h) => !h),
         afterUndo: () => refreshDocs(),
         goBack: () => setGoBack({ confirming: true, busy: false }),
         goBackCancel: () => setGoBack(null),

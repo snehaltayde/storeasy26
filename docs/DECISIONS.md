@@ -27,6 +27,16 @@ without asking the owner are marked so they are easy to review.
   - The pure schedule words and checks live in `components/admin/editor/publish/scheduleModel.js` rather than in the 1,100-line `publishModel.js`.
   - Staff see "Ask an admin to publish." through `access.askAdmin`, set by the hosts that know the person can edit; the server's `access` keeps its two keys.
   - Saving a scheduled document doesn't cancel the schedule on the server: the run finds the hash changed and settles `stale`, so the save path is untouched.
+  - A scheduled run whose publish answers 5xx (503 PUBLISH_UNKNOWN can follow a commit) leaves the set `running` with its claim; the lease recovery settles it published (its own `scheduled` log rows) or back to pending. It is never put back to pending straight away, where the retry's "published after scheduling" check would call its own publish stale.
+
+- **Line 2 build (builder's calls):**
+  - **Permission:** `compareVersion` is a mode-checked read (MODE_READS, like `listChanges`), `storefront.read`, and in the read-only editor's `STORE_CALL_READS`. `restoreVersion` is unchanged (`storefront.write`); its audit diff adds `versionId` and `kind`. No new action string.
+  - **Permission:** a version id is only ever read with its document id (`WHERE id = ? AND document_id = ?`) inside the host's store, so another document's or another store's version is 404, the same words as a pruned one.
+  - The `before` cursor is `{ at, id }` of the last version shown; the page after it keeps the list's order (created_at, then rowid). A cursor row pruned since starts after every row of its time.
+  - Events on a page are the ones newer than the page's oldest version (all older ones on the last page) and older than `before`, so paging never shows an event twice. Their `note` (ours, not the founder's) is not sent.
+  - The kind and event words live in a new pure `lib/documents/history-words.js` that `versions.js` re-exports and the tab imports, instead of only in `versions.js` (which imports the control plane and can't load in the browser).
+  - The Editor's History is the old "Earlier versions" toggle made a tab button ("History") with the panel in the same place; `?tab=history` opens it. The Studio rail gets a third tab, History, which follows the rail tab used last (Sections: the open document; Design: `doc_design`), and the publishing menu's History opens it in place. Visual layout is left to the ui-designer pass.
+  - Restoring the design while its tab is shut (no store holds it) reads its revision and restores on the server; the Design tab's store reads the fresh draft when it opens.
 
 ## 2026-11-26 Landing v4b: the hero redone (owner feedback; choices on the owner's behalf)
 

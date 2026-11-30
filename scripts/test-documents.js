@@ -1060,7 +1060,7 @@ console.log("— the first-run writer (GEN-01)");
       eq([row.revision, row.updated_by, row.published_version_id, row.archived_at], [1, "system:first-run", null, null], `${id} row:`);
       const vs = await frSql("SELECT kind, note, created_by FROM document_versions WHERE document_id = ?", [id]);
       eq(vs.map((v) => ({ ...v })), [{ kind: "checkpoint", note: "Created", created_by: "system:first-run" }], `${id} versions:`);
-      const hist = await frIn(() => Docs.listHistory(id, { tenant: "zf" }));
+      const hist = (await frIn(() => Docs.listHistory(id, { tenant: "zf" }))).versions; // Phase 10 line 2: { versions, events, more }
       eq(hist.map((h) => h.by), ["Storeasy"], `${id} history names it:`);
     }
     eq(V.plainName(Docs.FIRST_RUN_BY, new Map()), "Storeasy", "plainName:");

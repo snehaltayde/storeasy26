@@ -501,10 +501,9 @@ await t("the 6b files import no old console part (only useToast) and the pickers
 // ---- 4c. preview and publishing (6c) -------------------------------------------------
 console.log("— 4c. preview and publishing");
 const CLOSED = { state: { phase: "closed", order: [], lists: {}, items: [] }, canConfirm: false, on: {} };
-const VERSIONS = { status: "ready", rows: [{ id: "ver_2", kind: "publish", createdAt: "2026-11-02T10:00:00.000Z", by: "Asha", note: null, live: true }, { id: "ver_1", kind: "checkpoint", createdAt: "2026-11-01T10:00:00.000Z", by: "Asha", note: null, live: false }] };
 const liveRoute = (role) => snap(role, { id: "doc_about", type: "page", body: { schema: 1, type: "page", meta: { slug: "about", title: "About" }, sections: [] }, document: { ...snap(role).document, id: "doc_about", type: "page", label: "About us", slug: "about" } });
-await t("the bar: an owner has Publish and Take offline; staff and support see the publish reason and no Publish, Take offline, Undo or Restore; support's Earlier versions read with no Restore", () => {
-  const bar = (role) => view(role, { state: liveRoute(role), publish: CLOSED, versions: VERSIONS, on: { restore() {} } });
+await t("the bar: an owner has Publish and Take offline; staff and support see the publish reason and no Publish, Take offline, Undo or Restore; support's History tab reads with no Restore", () => {
+  const bar = (role) => view(role, { state: liveRoute(role), publish: CLOSED, history: true, on: { restore() {} } });
   const owner = bar("owner");
   ok(/<button[^>]*>Publish<\/button>/.test(owner) && owner.includes("Take this page offline") && !owner.includes("data-publish-reason"), "owner: Publish and Take offline");
   for (const role of ["staff", "support"]) {
@@ -513,9 +512,11 @@ await t("the bar: an owner has Publish and Take offline; staff and support see t
     ok(!/<button[^>]*>(Publish|Take this page offline|Undo)<\/button>/.test(m), `${role}: none at all, not even disabled`);
     ok(m.includes("data-publish-reason") && m.includes(ACCESS[role].reason), `${role}: the reason`);
   }
-  ok(bar("staff").includes(">Restore to draft<"), "staff can restore a version to the draft (storefront.write)");
-  const sup = bar("support");
-  ok(sup.includes("data-earlier-versions") && sup.includes("Live now") && !sup.includes("Restore"), "support: the versions, no Restore");
+  // Phase 10 line 2: the History tab for every role; Restore only with storefront.write
+  // (HistoryPanelView's own Restore per role: scripts/test-document-history.js)
+  for (const role of ["owner", "staff", "support"]) ok(bar(role).includes("data-history-tab") && bar(role).includes("data-history-panel"), `${role}: the History tab`);
+  ok(/<HistoryPanel documentId=\{state\.id\} call=\{call\} canRestore=\{canWrite\} onRestore=\{canWrite \? on\.restore : undefined\} \/>/.test(read("components/admin/editor/DocumentEditor.js")), "Restore is given only with storefront.write");
+  ok(!bar("support").includes("Restore"), "support: no Restore");
   // a page whose access says yes, for a session whose can.publish is false: the page wins
   ok(view("support", { state: snap("owner"), publish: CLOSED }).includes("data-publish-reason"), "can.publish false wins over the document's access");
 });
@@ -572,7 +573,7 @@ await t("Phase 10: the releases page is a redirect to the Dashboard's Publishing
   eq(to, ["/admin/dashboard#publishing"], "the redirect:");
 });
 await t("the 6c files import no old console part and use no old tokens", () => {
-  const files = ["components/admin/editor/PreviewPane.js", ...["PublishPanel", "EarlierVersions", "RecentlyPublished", "TakeOfflineConfirm", "UndoNotice"].map((f) => `components/admin/editor/publish/${f}.js`), ...["StateChip", "SchedulePicker", "ScheduledNotice"].map((f) => `components/admin/editor/publish/${f}.js`), "components/admin/dashboard/PublishingCard.js", "components/admin/studio/StudioPublishing.js", "app/(console)/admin/(authed)/releases/page.js"];
+  const files = ["components/admin/editor/PreviewPane.js", ...["PublishPanel", "RecentlyPublished", "TakeOfflineConfirm", "UndoNotice"].map((f) => `components/admin/editor/publish/${f}.js`), ...["StateChip", "SchedulePicker", "ScheduledNotice"].map((f) => `components/admin/editor/publish/${f}.js`), "components/admin/dashboard/PublishingCard.js", "components/admin/studio/StudioPublishing.js", "app/(console)/admin/(authed)/releases/page.js"];
   for (const f of files) {
     const src = read(f);
     ok(!/from "(@\/components\/console\/|(\.\.\/)+console\/)/.test(src), `${f}: no old console part`);
