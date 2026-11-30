@@ -3,6 +3,20 @@
 Newest first. One entry per choice that someone might later ask "why" about. Entries made
 without asking the owner are marked so they are easy to review.
 
+## 2026-11-30 Phase 10: publishing where you edit (architect's recommendations, taken on the owner's behalf)
+
+- **The owner said** publishing should not be its own section; it belongs in each area, with a revisions/history tab like WordPress or Shopify. Plan: `docs/plans/phase-10.md`.
+- **Schema:** scheduled publishes live in a new store table `document_schedules` (migration 0045, additive), with one control-plane job `document_schedule` per scheduled set.
+- **Schema:** a schedule pins the draft's hash. If the draft changed after scheduling, nothing goes live (status `stale`), so an edit never goes live unseen.
+- **Permission:** a scheduled run re-checks that the person who scheduled it can still publish; a demoted or removed member's schedule fails instead of publishing.
+- **Permission:** no new action strings. Schedule and cancel use `storefront.publish`; History and compare use `storefront.read`; restore stays `storefront.write` (staff may restore a draft, support may not).
+- The Publishing page goes. `/admin/releases` redirects to `/admin/dashboard#publishing`; the `/api/admin/releases` API stays.
+- The waiting list, schedules and recent publishes become one read-only Dashboard "Publishing" card that links into each item's own area. There is no bulk publish outside the editors. The publish badge moves to the Studio nav item.
+- History retention is unchanged: autosave checkpoints every 5 minutes, the latest 20 kept, published versions kept for good. Publish-log events (taken offline, undone, scheduled) show as rows that can't be restored.
+- Compare shows "what restoring would change in your draft", with a toggle to compare against live.
+- Offers, bundles, pins and placements are out of scope: they are not documents and not release-gated.
+- No new dependency. Release 1.2.0.
+
 ## 2026-11-26 Landing v4b: the hero redone (owner feedback; choices on the owner's behalf)
 
 - **The owner said** the v4 hero "looks really bad" and the receipt "looks too cheap ... concept is good but application is not on point". Only the hero changed.
