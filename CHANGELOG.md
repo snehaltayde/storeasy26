@@ -4,6 +4,11 @@ Format (as WooCommerce does): newest version first. Each line starts with one ta
 Add (new feature), Fix (bug fix), Tweak (change to existing behaviour), Update (pricing, content, dependencies), Dev (developer or ops change), Security.
 Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tweaks alone are a PATCH bump.
 
+= 1.2.1 - 2026-11-30 =
+
+* Security - Removed the old single-store (BeastLife-era) Shopify admin token, Razorpay keys and console password from Storeasy's production settings. No store used them (each store uses only its own keys), and the site address now points at storeasy.in.
+* Dev - `pnpm deploy:prod` deploys to production and immediately warms the key pages, so no visitor waits the ~25 s Vercel takes to start a new deployment.
+
 = 1.2.0 - 2026-11-30 =
 
 * Add - Store console: publish where you edit. Pages, the home page, legal pages, the store design, product content and collection content each have Publish, Publish later (schedule), Cancel schedule, Undo last publish and Take offline in their own editor, with one status label everywhere (Live, Changes not published, Not published yet, Offline, Scheduled for…).

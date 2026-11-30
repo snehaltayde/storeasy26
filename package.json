@@ -1,6 +1,6 @@
 {
   "name": "storeasy26",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -209,6 +209,7 @@
     "dev:design": "node scripts/dev-design.js",
     "seed:roles": "node scripts/dev-roles.js seed",
     "dev:roles": "node scripts/dev-roles.js",
+    "deploy:prod": "bash scripts/deploy-prod.sh",
     "roles:code": "node scripts/dev-roles.js code",
     "drill:smoke": "node scripts/drills/run-isolated.mjs smoke",
     "drill:p5": "node scripts/drills/run-isolated.mjs p5",
