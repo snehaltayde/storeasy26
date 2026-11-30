@@ -48,6 +48,12 @@ export default function ProductPurchase({ product, underPrice = null, underAtc =
     );
   }, [variants, selected]);
 
+  // 1.1.1: tell "Frequently bought together" which variant the shopper chose,
+  // so its "Add selected" adds that one (never the product's first variant).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("storeasy:variant", { detail: { handle: product.handle, variantId: currentVariant?.id || null, available: currentVariant?.available !== false, price: currentVariant?.price ?? null } }));
+  }, [product.handle, currentVariant]);
+
   const price = currentVariant?.price ?? product.price_min;
   const compareAt = currentVariant?.compare_at_price ?? product.compare_at_min;
   const available = currentVariant ? currentVariant.available : productAvailable;

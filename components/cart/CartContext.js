@@ -108,7 +108,6 @@ export function CartProvider({ children, initialCart }) {
     subtotal: cart.subtotal,
     currency: cart.currency,
     coupon: cart.coupon,
-    publicCoupons: cart.publicCoupons || [],
     appliedOffers: cart.appliedOffers || [],
     gifts: cart.gifts || [],
     discountTotal: cart.discountTotal || 0,

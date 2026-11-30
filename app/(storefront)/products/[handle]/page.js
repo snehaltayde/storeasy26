@@ -132,7 +132,7 @@ export default async function ProductPage({ params }) {
         ? {
             ...view.pairs,
             products: await defaultVariantsByHandles(view.pairs.products.map((p) => p.handle)).then((m) =>
-              view.pairs.products.map((p) => ({ ...p, defaultVariantId: m.get(p.handle)?.variantId || null })),
+              view.pairs.products.map((p) => ({ ...p, defaultVariantId: m.get(p.handle)?.variantId || null, singleVariant: m.get(p.handle)?.single === true })),
             ),
           }
         : view.pairs;
@@ -142,7 +142,7 @@ export default async function ProductPage({ params }) {
       ? {
           ...pairs,
           products: await defaultVariantsByHandles(pairs.products.map((p) => p.handle)).then((m) =>
-            pairs.products.map((p) => ({ ...p, defaultVariantId: m.get(p.handle)?.variantId || null })),
+            pairs.products.map((p) => ({ ...p, defaultVariantId: m.get(p.handle)?.variantId || null, singleVariant: m.get(p.handle)?.single === true })),
           ),
         }
       : pairs;

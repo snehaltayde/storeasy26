@@ -267,10 +267,19 @@ await t("Header, Footer, Pagination, PdpTabs, FBT, ReviewsHistogram, and Product
   const fbtHtml = withCart(
     React.createElement(FBT, {
       primaryProduct: { handle: "a", title: "Primary", price_min: 500, available: true, currency: "INR", variants: [{ id: "gid://shopify/ProductVariant/1", price: 500, available: true }] },
-      pairProducts: [{ handle: "b", title: "Mate", price_min: 300, available: true, currency: "INR", defaultVariantId: "gid://shopify/ProductVariant/2" }],
+      pairProducts: [{ handle: "b", title: "Mate", price_min: 300, available: true, currency: "INR", defaultVariantId: "gid://shopify/ProductVariant/2", singleVariant: true }],
     }),
   );
   assert.ok(fbtHtml.includes('data-sec="pdp-fbt"') && fbtHtml.includes("Frequently paired together"));
+
+  // 1.1.1: never add a variant the shopper didn't choose. A sized pair product
+  // (several variants) is left out; a sized primary is added only once the
+  // buy box reports the chosen variant (no default first variant).
+  const sized = { handle: "tee", title: "Sized Tee", price_min: 500, available: true, currency: "INR", variants: [{ id: "gid://shopify/ProductVariant/S", price: 500, available: true }, { id: "gid://shopify/ProductVariant/L", price: 500, available: true }] };
+  const sizedPairHtml = withCart(React.createElement(FBT, { primaryProduct: { ...sized, variants: [sized.variants[0]] }, pairProducts: [{ handle: "c", title: "Sized Mate", price_min: 300, available: true, currency: "INR", defaultVariantId: "gid://shopify/ProductVariant/3", singleVariant: false }] }));
+  assert.ok(!sizedPairHtml.includes("Sized Mate"), "a multi-variant pair product must not be offered with its first variant");
+  const sizedPrimaryHtml = withCart(React.createElement(FBT, { primaryProduct: sized, pairProducts: [{ handle: "b", title: "Mate", price_min: 300, available: true, currency: "INR", defaultVariantId: "gid://shopify/ProductVariant/2", singleVariant: true }, { handle: "d", title: "Mate Two", price_min: 200, available: true, currency: "INR", defaultVariantId: "gid://shopify/ProductVariant/4", singleVariant: true }] }));
+  assert.ok(!sizedPrimaryHtml.includes("ProductVariant/S") && !sizedPrimaryHtml.includes("Sized Tee"), "a multi-variant primary must not be pre-picked as its first variant");
 
   const histHtml = renderToStaticMarkup(
     React.createElement(ReviewsHistogram, {

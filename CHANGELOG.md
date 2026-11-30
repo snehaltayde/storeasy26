@@ -4,6 +4,11 @@ Format (as WooCommerce does): newest version first. Each line starts with one ta
 Add (new feature), Fix (bug fix), Tweak (change to existing behaviour), Update (pricing, content, dependencies), Dev (developer or ops change), Security.
 Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tweaks alone are a PATCH bump.
 
+= 1.1.1 - 2026-11-30 =
+
+* Security - Cart: the cart no longer lists the store's coupon codes. Since 1.1.0 every enabled coupon (including private staff or influencer codes) was shown to every shopper as a one-click chip. Shoppers now see only the code they type.
+* Fix - Product page: "Frequently bought together" now adds the size or variant the shopper chose in the buy box, never the product's first variant, and only offers paired products that have a single variant.
+
 = 1.1.0 - 2026-11-30 =
 
 Storeasy UI Kit integration: 20 signature style archetypes, 11 reusable high-converting sections, 2 multi-layout section upgrades, and full storefront conversion UX upgrades.

@@ -228,6 +228,18 @@ await t("no cart payload carries tags or productType (lines or progress), nor a 
   ok(noLogic(await cartGet(CART)), JSON.stringify(await cartGet(CART)).slice(0, 400));
   ok(noLogic((await cartPost(CART, { action: "setCoupon", coupon: null })).body), "POST answer");
 });
+await t("1.1.1: an anonymous shopper's cart never lists coupon codes (a private STAFF code stays secret)", async () => {
+  const now = new Date().toISOString();
+  await inT(() => db.insertInto("offers").values({ id: "staff-coupon", type: "COUPON", label: "Staff only", enabled: 1, config: JSON.stringify({ scope: "order", priority: 5, combinable: false, title: "Staff only", code: "STAFF50SECRET", discount: { kind: "percent", value: 50 } }), created_at: now, updated_at: now }).execute());
+  try {
+    const got = JSON.stringify(await cartGet(CART));
+    ok(!got.includes("STAFF50SECRET") && !/publicCoupons/.test(got), `GET leaked a code: ${got.slice(0, 300)}`);
+    const posted = JSON.stringify((await cartPost(CART, { action: "setCoupon", coupon: null })).body);
+    ok(!posted.includes("STAFF50SECRET"), "POST answer leaked a code");
+  } finally {
+    await inT(() => db.deleteFrom("offers").where("id", "=", "staff-coupon").execute());
+  }
+});
 await t("a cart id nobody holds reads as an empty cart (another shopper's cart is never guessed into)", async () => {
   const c = await cartGet("mb-not-a-cart");
   eq([c.items.length, c.subtotal, c.progress.nudges.length], [0, 0, 0], "empty:");
