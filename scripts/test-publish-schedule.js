@@ -54,6 +54,7 @@ let pass = 0;
 let fail = 0;
 async function t(name, fn) {
   Sch.scheduleHooks.afterClaim = null;
+  Sch.scheduleHooks.afterPublish = null;
   try {
     await fn();
     pass++;
@@ -63,6 +64,7 @@ async function t(name, fn) {
     console.error(`✗ ${name}\n   ${e?.stack?.split("\n").slice(0, 4).join("\n   ") || e}`);
   } finally {
     Sch.scheduleHooks.afterClaim = null;
+  Sch.scheduleHooks.afterPublish = null;
   }
 }
 const canon = (v) => R.stableStringify(v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -378,6 +380,79 @@ await t("cancel racing the job: a running set refuses the cancel (409 SCHEDULE_R
   await due(set2);
   eq((await run(set2)).status, "cancelled", "a cancelled set:");
   eq(await liveText(q.slug), ["Live words."], "nothing went live:");
+});
+
+await t("a crash after the claim: inside the lease the job is requeued; after it, a set that never published goes back to pending and runs again", async () => {
+  const p = await changedPage();
+  const setId = (await schedule([p.id])).body.schedule.setId;
+  await due(setId);
+  Sch.scheduleHooks.afterClaim = async () => {
+    throw new Error("crash after the claim");
+  };
+  let crashed = false;
+  await run(setId).catch(() => (crashed = true));
+  Sch.scheduleHooks.afterClaim = null;
+  ok(crashed, "the run crashed");
+  const [row] = await rowsOf(setId);
+  ok(row.status === "running" && row.claimed_at, "left running with claimed_at");
+  const inLease = await run(setId);
+  eq([inLease.status, inLease.requeue, inLease.runAfter], ["running", true, new Date(Date.parse(row.claimed_at) + 120_000).toISOString()], "inside the lease: requeued until it ends:");
+  eq(await liveText(p.slug), ["Live words."], "nothing live yet:");
+  const later = await inT(() => Sch.runSchedule(setId, { nowMs: Date.parse(row.claimed_at) + 121_000 }));
+  eq(later.status, "published", `after the lease it runs again: ${JSON.stringify(later)}`);
+  eq(await liveText(p.slug), ["Scheduled words."], "live:");
+  eq((await sql("SELECT COUNT(*) AS c FROM publish_log WHERE document_id = ? AND action = 'scheduled'", [p.id]))[0].c, 1, "published once:");
+});
+
+await t("a crash after the publish: after the lease the set settles published with that publish's set, never publishing twice", async () => {
+  const p = await changedPage();
+  const setId = (await schedule([p.id])).body.schedule.setId;
+  await due(setId);
+  Sch.scheduleHooks.afterPublish = async () => {
+    throw new Error("crash after the publish");
+  };
+  await run(setId).catch(() => {});
+  Sch.scheduleHooks.afterPublish = null;
+  const [row] = await rowsOf(setId);
+  eq(row.status, "running", "left running:");
+  eq(await liveText(p.slug), ["Scheduled words."], "the publish went live before the crash:");
+  const log = await sql("SELECT set_id FROM publish_log WHERE document_id = ? AND action = 'scheduled'", [p.id]);
+  const r = await inT(() => Sch.runSchedule(setId, { nowMs: Date.parse(row.claimed_at) + 121_000 }));
+  eq([r.status, r.publishSetId], ["published", log[0].set_id], "settled with that set:");
+  eq((await rowsOf(setId)).map((x) => [x.status, x.publish_set_id]), [["published", log[0].set_id]], "row:");
+  eq((await sql("SELECT COUNT(*) AS c FROM publish_log WHERE document_id = ? AND action = 'scheduled'", [p.id]))[0].c, 1, "not published twice:");
+  // cancel and a new schedule work again
+  await save(p.id, page(p.slug, "Again", "Again."));
+  eq((await schedule([p.id])).status, 200, "a new schedule is allowed:");
+});
+
+await t("taken offline after scheduling: the run is stale (nothing goes live again), in founder words", async () => {
+  const p = await changedPage();
+  const setId = (await schedule([p.id])).body.schedule.setId;
+  const d = await current(p.id);
+  eq((await api({ unpublish: { id: p.id }, revision: d.revision })).status, 200, "taken offline:");
+  await due(setId);
+  const r = await run(setId);
+  eq([r.status, r.reason], ["stale", "Not published: it was taken offline or published after you scheduled it."], "stale:");
+  eq(await liveText(p.slug), null, "still offline:");
+});
+
+await t("the founder's own confirmRepublish is stored as given (Publish's refusal without it; 1 with it, 0 without), and the run passes it on", async () => {
+  const p = await changedPage();
+  await publishNow(p.id);
+  const d = await current(p.id);
+  eq((await api({ unpublish: { id: p.id }, revision: d.revision })).status, 200, "offline:");
+  // scheduling the undone version again needs the founder's yes (Publish's own refusal)
+  const refused = await schedule([p.id]);
+  eq([refused.status, refused.body.code], [409, "REPUBLISH_CONFIRM_NEEDED"], "the dry run asks:");
+  const it = await itemOf(p.id);
+  const yes = await api({ schedulePublish: { ids: [{ ...it, confirmRepublish: true }], at: AHEAD() } });
+  eq(yes.status, 200, `with the yes: ${JSON.stringify(yes.body).slice(0, 200)}`);
+  const rows = await rowsOf(yes.body.schedule.setId);
+  eq(rows.map((x) => x.confirm_republish), [1], "stored:");
+  await api({ cancelSchedule: { setId: yes.body.schedule.setId } });
+  const no = await changedPage();
+  eq((await rowsOf((await schedule([no.id])).body.schedule.setId)).map((x) => x.confirm_republish), [0], "no yes, stored as 0:");
 });
 
 // =========================================================================================

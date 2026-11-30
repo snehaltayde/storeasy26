@@ -21,16 +21,9 @@ import { SchedulePickerView } from "@/components/admin/editor/publish/SchedulePi
 import { SCHEDULE_WORDS, pickTime, scheduleErrorOf, scheduleRequest } from "@/components/admin/editor/publish/scheduleModel";
 import { isoToLocalInput } from "@/lib/admin/schedule";
 import { areaHref } from "@/lib/admin/area-href";
+import { lastUndoOf } from "@/components/admin/studio/StudioPublishing";
 
 const DESIGN = { id: "doc_design", type: "design" };
-// Phase 10 line 1: Undo of the publish this bar just made: one document or the set
-export function undoTargetOf(published, label) {
-  const rows = (Array.isArray(published) ? published : []).filter((p) => p?.undo?.logId);
-  if (!rows.length) return null;
-  if (rows.length === 1) return { kind: "one", label, undo: rows[0].undo };
-  return { kind: "set", setId: rows[0].setId ?? null, members: rows.map((p) => ({ id: p.undo.id, logId: p.undo.logId })), labels: {} };
-}
-
 // The design draft vs the live store (Phase 5 line 3). Shown while the design
 // draft has unpublished changes:
 //   Preview  (storefront.read): a preview session with the design draft shown
@@ -57,7 +50,7 @@ export function ThemeDraftBar({ state, names, role }) {
   const [confirming, setConfirming] = useState(false);
   const [ticked, setTicked] = useState({});
   const [design, setDesign] = useState(null);
-  const [undone, setUndone] = useState(null); // the publish just made, for Undo
+  const [undone, setUndone] = useState(null); // the design's last publish Undo can take back (listRecentlyPublished)
   const [later, setLater] = useState(false);
   const [when, setWhen] = useState(() => isoToLocalInput(new Date(Date.now() + 60 * 60_000).toISOString()));
   const [laterError, setLaterError] = useState(null);
@@ -65,6 +58,8 @@ export function ThemeDraftBar({ state, names, role }) {
   const canPublish = roleAllows(role, "storefront.publish");
   useEffect(() => {
     documentsApi.call("getDocument", DESIGN.id).then((g) => setDesign(g?.ok ? g.data?.document ?? null : null));
+    // any publish of the design (this tab's, an earlier one, a scheduled one), as the Studio's menu reads it
+    if (canPublish) documentsApi.call("listRecentlyPublished", { limit: 50 }).then((r) => setUndone(r?.ok ? lastUndoOf(r.data?.rows, DESIGN.id) : null));
   }, [reads, state]);
   const history = (
     <Link
@@ -85,7 +80,7 @@ export function ThemeDraftBar({ state, names, role }) {
         <AlertTitle>{names?.draft || "Your design"} is live on your store.</AlertTitle>
         <AlertDescription className="text-foreground">
           <div className="mt-2 flex flex-wrap items-start gap-2">
-            <UndoNotice target={undone} label="Undo last publish" call={documentsApi.call} access={{ canPublish: true }} onUndone={() => (setUndone(null), router.refresh())} />
+            <UndoNotice target={undone} label="Undo last publish" call={documentsApi.call} access={{ canPublish: true }} onUndone={() => (setUndone(null), setReads((n) => n + 1), router.refresh())} />
             {history}
           </div>
         </AlertDescription>
@@ -118,7 +113,7 @@ export function ThemeDraftBar({ state, names, role }) {
     setConfirming(false);
     if (!r.ok) return setError(r.error);
     toast.success(`${names.draft} is live on your store.`);
-    setUndone(undoTargetOf((r.published || []).map((p) => ({ ...p, setId: r.setId })), names.draft));
+    setReads((n) => n + 1); // the chip and Undo read again
     router.refresh();
   }
 
@@ -171,6 +166,7 @@ export function ThemeDraftBar({ state, names, role }) {
               {NO_PUBLISH}
             </span>
           ) : null}
+          {canPublish && undone ? <UndoNotice target={undone} label="Undo last publish" call={documentsApi.call} access={{ canPublish: true }} onUndone={() => (setUndone(null), setReads((n) => n + 1), router.refresh())} /> : null}
           {history}
         </div>
         {design?.schedule ? (

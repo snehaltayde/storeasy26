@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS document_schedules (
   reason         TEXT,               -- founder words for stale/failed
   job_key        TEXT NOT NULL,      -- docsched:<tenantId>:<set_id>
   publish_set_id TEXT,               -- publish_log.set_id when it ran
+  confirm_republish INTEGER NOT NULL DEFAULT 0, -- the founder's own "publish it again" yes
+  claimed_at     TEXT,               -- when a run took it (pending -> running); a lease-expired claim is recovered
   created_by     TEXT NOT NULL,      -- "<kind>:<id>"
   created_at     TEXT NOT NULL,
   settled_at     TEXT

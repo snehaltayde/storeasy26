@@ -44,7 +44,8 @@ export const ADMIN_PAGES = Object.freeze([
   // Phase 2 line 10
   { page: "quizzes", action: "storefront.read" },
   { page: "quizzes/[slug]", action: "storefront.read", params: { slug: "$quiz" }, note: "the fixture quiz; an unknown slug is a not-found; \"new\" is the create form, writers only (Phase 2 line 10)" },
-  { page: "releases", action: "storefront.read" },
+  // Phase 10 line 1: a redirect to /admin/dashboard#publishing (kept: the old address still answers, for every role)
+  { page: "releases", action: "storefront.read", note: "redirects to the Dashboard's Publishing card; renders nothing of its own" },
   // Phase 6 step 0: the studio (every role reads; controls follow storefront.write / storefront.publish)
   { page: "studio", action: "storefront.read", note: "product and collection content redirect to /admin/editor; a writer's store with no home page goes to /admin/editor first" },
   { page: "settings/team", action: "team.manage", note: "staff and support get the no-access page; the team is never read for them (Phase 2 line 8)" },
