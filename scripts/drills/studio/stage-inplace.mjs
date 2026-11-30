@@ -53,7 +53,9 @@ stage("inplace", async (drill) => {
   // Undo last publish of the home page, in place
   await open(page, "/admin/studio?doc=doc_home");
   await upToDate(page);
-  await page.waitForFunction(() => document.querySelector("[data-studio-pub] [data-state-chip]")?.getAttribute("data-state-chip") === "live");
+  // earlier stages leave edits on the home page after its publish, so it reads
+  // Live or Changes not published; Undo needs only that it was published
+  await page.waitForFunction(() => ["live", "changes"].includes(document.querySelector("[data-studio-pub] [data-state-chip]")?.getAttribute("data-state-chip")));
   await page.locator("[data-studio-pub-menu]").click();
   const items = page.locator("[data-studio-pub-items]");
   await items.locator("[data-undo] button", { hasText: "Undo last publish" }).click();
