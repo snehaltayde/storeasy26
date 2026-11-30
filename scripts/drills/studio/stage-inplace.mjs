@@ -6,12 +6,12 @@
 // and "Read-only access" with no Publishing menu and no schedule control.
 // /admin/releases lands on the Dashboard's Publishing card. Runs last: its
 // Undo changes the home page's live order.
-import { ORIGIN, stage, state } from "./lib.mjs";
+import { ORIGIN, open, stage, state } from "./lib.mjs";
 import { docsApi, openStudio, upToDate } from "./stage-open.mjs";
 
 stage("inplace", async (drill) => {
   const aboutId = state.aboutId;
-  const page = await openStudio(drill, "owner", `/admin/studio?doc=${encodeURIComponent(aboutId)}`);
+  const page = await openStudio(drill, "owner", `/admin/studio?doc=${encodeURIComponent(aboutId)}`, { rows: false }); // the About draft has no sections
   await upToDate(page);
   const chip = page.locator("[data-studio-pub] [data-state-chip]").first();
   await chip.waitFor();
@@ -51,7 +51,7 @@ stage("inplace", async (drill) => {
   drill.check((await page.locator("[data-studio-pub] [data-scheduled-notice]").count()) === 0, "cancelled: the notice is gone");
 
   // Undo last publish of the home page, in place
-  await page.goto(`${ORIGIN}/admin/studio?doc=doc_home`, { waitUntil: "load" });
+  await open(page, "/admin/studio?doc=doc_home");
   await upToDate(page);
   await page.waitForFunction(() => document.querySelector("[data-studio-pub] [data-state-chip]")?.getAttribute("data-state-chip") === "live");
   await page.locator("[data-studio-pub-menu]").click();
@@ -69,7 +69,7 @@ stage("inplace", async (drill) => {
   drill.check((await support.locator("[data-studio-read-only]").count()) === 1, "support: Read-only access");
   for (const sel of ["[data-studio-pub-menu]", "[data-schedule-action]", "[data-studio-publish]"]) drill.check((await support.locator(sel).count()) === 0, `support: no ${sel}`);
   // /admin/releases lands on the Dashboard card
-  await support.goto(`${ORIGIN}/admin/releases`, { waitUntil: "load" });
+  await open(support, "/admin/releases");
   const at = new URL(support.url());
   drill.check(at.pathname === "/admin/dashboard" && at.hash === "#publishing" && (await support.locator("[data-dashboard='publishing']").count()) === 1, "/admin/releases lands on the Publishing card", support.url());
   drill.check((await support.locator("[data-dashboard='publishing'] button").count()) === 0, "support: the card has no button");

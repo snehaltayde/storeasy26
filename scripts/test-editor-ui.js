@@ -557,10 +557,6 @@ await t("Phase 10: the Dashboard's Publishing card lists drafts (never published
   eq(tags(m, /<(a|summary)\b[^>]*>/g).filter((a) => !a.includes("data-read-control")), [], "every link a marked read:");
   ok(html(h(C.PublishingCard, { card: { waiting: [], scheduled: [], recent: [] } })).includes("Nothing is waiting to publish."), "empty");
   ok(html(h(C.PublishingCard, { card: { waiting: null, scheduled: null, recent: null } })).includes("Couldn&#x27;t check."), "a part that couldn't be read");
-  const R = await loadJsx(join(ROOT, "components/admin/editor/publish/RecentlyPublished.js"));
-  const row = { logId: "log_1", setId: "set_1", documentId: "doc_home", label: "Home page", action: "publish", actionWords: "Published", byName: "Asha", at: "2026-11-02T10:00:00.000Z", summary: [], canUndo: true, undo: { id: "doc_home", revision: 3, logId: "log_1" } };
-  const sup = html(h(R.default, { rows: [row], call: async () => ({}), access: ACCESS.support, editorHref: (id) => `/admin/editor?doc=${id}` }));
-  ok(!/<button/.test(sup) && sup.includes("data-undo-reason") && sup.includes("data-read-control"), "support's Recently published: the reason, no Undo; the editor link a marked read");
 });
 await t("Phase 10: the releases page is a redirect to the Dashboard's Publishing card", async () => {
   const to = [];
@@ -573,7 +569,7 @@ await t("Phase 10: the releases page is a redirect to the Dashboard's Publishing
   eq(to, ["/admin/dashboard#publishing"], "the redirect:");
 });
 await t("the 6c files import no old console part and use no old tokens", () => {
-  const files = ["components/admin/editor/PreviewPane.js", ...["PublishPanel", "RecentlyPublished", "TakeOfflineConfirm", "UndoNotice"].map((f) => `components/admin/editor/publish/${f}.js`), ...["StateChip", "SchedulePicker", "ScheduledNotice"].map((f) => `components/admin/editor/publish/${f}.js`), "components/admin/dashboard/PublishingCard.js", "components/admin/studio/StudioPublishing.js", "app/(console)/admin/(authed)/releases/page.js"];
+  const files = ["components/admin/editor/PreviewPane.js", ...["PublishPanel", "TakeOfflineConfirm", "UndoNotice"].map((f) => `components/admin/editor/publish/${f}.js`), ...["StateChip", "SchedulePicker", "ScheduledNotice"].map((f) => `components/admin/editor/publish/${f}.js`), "components/admin/dashboard/PublishingCard.js", "components/admin/studio/StudioPublishing.js", "app/(console)/admin/(authed)/releases/page.js"];
   for (const f of files) {
     const src = read(f);
     ok(!/from "(@\/components\/console\/|(\.\.\/)+console\/)/.test(src), `${f}: no old console part`);

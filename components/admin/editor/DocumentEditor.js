@@ -585,6 +585,11 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
   const [blocked, setBlocked] = useState(null);
   const [switchNote, setSwitchNote] = useState(null);
   const [goBack, setGoBack] = useState(null);
+  // Phase 10 line 1: the open document's schedule. getDocument carries it, so
+  // an open through getDocument takes it from that answer (scheduleFor: the
+  // id it is for) and never asks for the document twice
+  const [schedule, setSchedule] = useState(null);
+  const scheduleFor = useRef(null);
   // Phase 10 line 2: the History tab (?tab=history opens it)
   const [history, setHistory] = useState(startTab === "history");
   const [busyOpen, setBusyOpen] = useState(null);
@@ -736,6 +741,10 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
       // a later openEntry started while this one waited: its answer wins
       if (mine !== openSeq.current) return;
       if (r?.ok && isObj(r.data?.document)) {
+        // its schedule came with it (adopt shows the store before its open
+        // finishes, and a later open may win: the schedule read is not needed)
+        scheduleFor.current = r.data.document.id;
+        setSchedule(r.data.document.schedule ?? null);
         await adopt(r.data.document);
         if (mine !== openSeq.current) return;
         setLoad({ status: "ready" });
@@ -899,10 +908,10 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
     });
   }, [publishState.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const homeExists = Array.isArray(docs) && docs.some((d) => d.id === "doc_home" || d.type === "home");
-  // Phase 10 line 1: the open document's schedule (getDocument), read on open
-  // and after a publish, a schedule or a cancel. Saving doesn't change it on
-  // the server (a changed draft makes the run stale), so it is held here.
-  const [schedule, setSchedule] = useState(null);
+  // Phase 10 line 1: the open document's schedule (getDocument), read on an
+  // open that didn't bring it (product and collection content) and after a
+  // publish, a schedule or a cancel. Saving doesn't change it on the server (a
+  // changed draft makes the run stale), so it is held here.
   const openId = state?.id ?? null;
   const readSchedule = useCallback(async () => {
     const id = storeRef.current?.getState?.().id;
@@ -911,8 +920,18 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
     if (g?.ok && storeRef.current?.getState?.().id === id) setSchedule(g.data?.document?.schedule ?? null);
   }, [api]);
   useEffect(() => {
+    if (openId && scheduleFor.current === openId) return;
+    scheduleFor.current = openId;
     readSchedule();
-  }, [openId, publishState.phase, readSchedule]);
+  }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firstPhase = useRef(true);
+  useEffect(() => {
+    if (firstPhase.current) {
+      firstPhase.current = false;
+      return;
+    }
+    readSchedule();
+  }, [publishState.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const publish = {
     state: publishState,

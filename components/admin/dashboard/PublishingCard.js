@@ -6,7 +6,7 @@ import { cn } from "@/components/ui/utils";
 import StateChip from "@/components/admin/editor/publish/StateChip";
 import { whenWords } from "@/components/admin/editor/publish/scheduleModel";
 import { areaHref } from "@/lib/admin/area-href";
-import { WAITING_SHOWN } from "@/lib/admin/dashboard";
+import { WAITING_SHOWN } from "@/lib/admin/publishing-card-limits";
 
 // Phase 10 line 1: the Dashboard's Publishing card (publishingCard() in
 // lib/admin/dashboard.js), which replaced the Publishing page. Read-only for

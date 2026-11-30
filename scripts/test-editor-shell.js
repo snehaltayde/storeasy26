@@ -5,7 +5,7 @@
 //   unit      components/admin/editor/editorModel.js in node, with the real
 //             store (store.js), the real publish flow (publishModel.js) and a
 //             scripted documents server behind a stub `call`; stand-in timers
-//   rendered  DocumentEditor's view and RecentlyPublished compiled with Next's
+//   rendered  DocumentEditor's view compiled with Next's
 //             own SWC and rendered with react-dom/server (no effects, no events)
 // No database, no server, no port.
 import { readFile } from "node:fs/promises";
@@ -981,24 +981,8 @@ await t("rendered: conflict, backup offer and a link held for a failed save show
   ok(!textOf(view({ entry: entryOf(snap()), state: snap() })).includes("Go back to the live version"), "not when the draft is the live version");
 });
 
-// Phase 10 line 1: /admin/releases is a redirect (test:editor-routes); its
-// Recently published list is the editors' RecentlyPublished, read-only on the
-// Dashboard card. The editor carries the state chip and the schedule.
-const Recent = await load(join(ROOT, "components/admin/editor/publish/RecentlyPublished.js"));
-
-await t("rendered: RecentlyPublished lists what went live, with Undo only where canUndo and access passed on", async () => {
-  const rows = [
-    { logId: "log_1", setId: "set_1", documentId: "doc_home", label: "Home page", action: "publish", actionWords: "Published", byName: "Asha", at: "2026-11-02T10:00:00.000Z", summary: [{ words: "Hero: title changed" }], canUndo: true, undo: { id: "doc_home", revision: 3, logId: "log_1" } },
-    { logId: "log_2", setId: "set_2", documentId: "doc_x", label: "Diwali sale", action: "undo", actionWords: "Undid", byName: "Asha", at: "2026-11-02T09:00:00.000Z", summary: [], canUndo: false, undo: null, note: "Publish it again from the editor to bring it back." },
-  ];
-  const m = html(h(Recent.default, { rows, call: async () => ({}), access: { canPublish: true, reason: null } }));
-  ok(/data-recently-published=""/.test(m), `RecentlyPublished: ${m.slice(0, 500)}`);
-  ok(textOf(m).includes("Published Home page") && textOf(m).includes("Hero: title changed") && textOf(m).includes("Publish it again from the editor"), "rows");
-  eq((m.match(/>Undo</g) || []).length, 1, "Undo only where canUndo:");
-  const staff = html(h(Recent.default, { rows, call: async () => ({}), access: { canPublish: false, reason: "Only the store owner or an admin can publish or undo. You can edit and preview." } }));
-  ok(!/>Undo</.test(staff) && staff.includes("data-undo-reason"), "staff: the reason, no Undo");
-});
-
+// Phase 10 line 1: /admin/releases is a redirect (test:editor-routes); the
+// editor carries the state chip and the schedule.
 await t("Phase 10 rendered: the editor's state chip; a pending schedule's line names the time and that saving stops it; Cancel schedule for an owner only", async () => {
   const closed = { state: { phase: "closed", order: [], lists: {}, items: [] }, canConfirm: false, on: {} };
   const changed = snap({ draftHash: "h4" });

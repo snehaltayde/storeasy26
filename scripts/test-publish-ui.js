@@ -96,7 +96,6 @@ const PUB = join(ROOT, "components/admin/editor/publish");
 const Panel = await loadJsx(join(PUB, "PublishPanel.js"));
 const Undo = await loadJsx(join(PUB, "UndoNotice.js"));
 const Offline = await loadJsx(join(PUB, "TakeOfflineConfirm.js"));
-const Recent = await loadJsx(join(PUB, "RecentlyPublished.js"));
 const html = (el) => renderToStaticMarkup(el);
 const h = React.createElement;
 
@@ -629,39 +628,6 @@ await t("staff see access.reason where Publish would be (Phase 2 line 6: no butt
   ok(/<button[^>]*>Publish<\/button>/.test(owner) && !/disabled=""[^>]*>Publish</.test(owner), "an owner's Publish is enabled");
 });
 
-await t("RecentlyPublished hides Undo when canUndo is false, shows the offline note, and groups a set with whole-set Undo", () => {
-  const row = clone(SHAPES.listRecentlyPublished.outcomes.ok.body.rows[0]);
-  const rows = [
-    { ...row, note: undefined },
-    { ...row, logId: "log_2", documentId: SALE.id, label: "Diwali sale", summary: [{ words: "Banner: added" }], undo: { id: SALE.id, revision: 2, logId: "log_2" }, note: undefined },
-    { ...row, logId: "log_3", setId: "set_2", label: "About us", canUndo: false, undo: null, action: "undo", actionWords: "Undid", note: "Publish it again from the editor to bring it back." },
-    { ...row, logId: "log_4", setId: "set_3", label: "Header menu", canUndo: false, undo: null, note: undefined },
-  ];
-  const groups = M.recentGroupsOf(rows, { timeZone: "UTC" });
-  eq(
-    groups.map((g) => g.rows.length),
-    [2, 1, 1],
-    "grouped by set:",
-  );
-  eq(groups[0].undoSet.members, [{ id: "doc_home", logId: "log_1" }, { id: SALE.id, logId: "log_2" }], "whole-set Undo members:");
-  eq(groups[1].undoSet, null, "no set Undo for one row:");
-  const page = html(h(Recent.RecentlyPublishedView, { groups, state: { phase: "idle" }, onUndo() {}, onConfirm() {}, onCancel() {}, editorHref: (id) => `/admin/editor?doc=${id}` }));
-  const text = plain(page, "recently published");
-  ok(text.includes("Published Home page") && text.includes("Asha · 2 Nov, 10:00") && text.includes("Hero: title changed"), text);
-  ok(text.includes("Undid About us") && text.includes("Publish it again from the editor to bring it back."), "the offline row's note");
-  ok(text.includes("Undo all 2"), "whole-set Undo");
-  const rowHtml = page.split('data-row=""');
-  // rows: [prefix, home, sale, about, header]
-  ok(rowHtml[1].includes(">Undo<") && rowHtml[2].includes(">Undo<"), "Undo on rows that can be undone");
-  ok(!rowHtml[3].split("</li>")[0].includes(">Undo<") && !rowHtml[4].includes(">Undo<"), "no Undo on rows whose canUndo is false");
-  // the real component renders the same, from the raw rows
-  const real = html(h(Recent.default, { rows, call: async () => ({}), timeZone: "UTC" }));
-  eq((real.match(/>Undo</g) || []).length, 2, "two Undo buttons in the real component:");
-  plain(html(h(Recent.default, { rows: [], call: async () => ({}) })), "empty list");
-});
-
-// Phase 10 line 2: Earlier versions became the History tab (scripts/test-document-history.js)
-
 await t("listChanges outcomes render in the review: rows, first publish, refusals", async () => {
   for (const [name, outcome] of Object.entries(SHAPES.listChanges.outcomes)) {
     const call = stub({ listChanges: answer(outcome) });
@@ -1007,21 +973,9 @@ await t("P3-FIX3 round 1: the whole-set Undo confirm names the page that goes of
   eq(f3.getState().view.title, M.WORDS.undoSetTitle(2), "the generic title then:");
 });
 
-await t("P3-FIX3 rendered: without undo rights, there is no Undo, only the reason as text (RecentlyPublished, UndoNotice, the publish answer; Phase 2 line 6); start() sends nothing", async () => {
+await t("P3-FIX3 rendered: without undo rights, there is no Undo, only the reason as text (UndoNotice, the publish answer; Phase 2 line 6; Recently published left with the Publishing page, Phase 10); start() sends nothing", async () => {
   const access = clone(SHAPES.getDocument.outcomes.ok.body.document.access);
   ok(access.canPublish === false && access.reason, "the shapes' staff access");
-  const row = clone(SHAPES.listRecentlyPublished.outcomes.ok.body.rows[0]);
-  const rows = [row, { ...row, logId: "log_2", documentId: SALE.id, label: "Diwali sale", undo: { id: SALE.id, revision: 2, logId: "log_2" } }];
-  const page = html(h(Recent.default, { rows, call: async () => ({}), access, timeZone: "UTC" }));
-  eq(page.match(/<button[^>]*>(Undo|Undo all 2)<\/button>/g) || [], [], "no Undo button on the two rows or the set:");
-  // Phase 2 line 6 design pass: the reason is said once, above the list, not on each row
-  eq((page.match(/data-undo-reason=""/g) || []).length, 1, "one reason, in place of the buttons:");
-  eq((textOf(page).match(new RegExp(access.reason.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length, 1, "the reason is shown as text, once:");
-  const at = page.indexOf("data-undo-reason");
-  ok(at >= 0 && at < page.indexOf('data-recently-published=""'), "it sits above the Recently published list");
-  ok(!page.split('data-recently-published=""')[1].includes("data-undo-reason"), "and no row repeats it");
-  const owner = html(h(Recent.default, { rows, call: async () => ({}), access: { canPublish: true, reason: null }, timeZone: "UTC" }));
-  ok(!/disabled=""[^>]*>Undo/.test(owner) && !owner.includes("data-undo-reason"), "an owner's Undo is enabled");
   const notice = html(h(Undo.default, { target: { kind: "one", label: "Diwali sale", undo: { id: SALE.id, revision: 2, logId: "log_2" } }, call: async () => ({}), access }));
   ok(!/<button[^>]*>Undo<\/button>/.test(notice) && textOf(notice).includes(access.reason), "UndoNotice");
   ok(textOf(html(h(Undo.UndoNoticeView, { state: { phase: "idle" }, target: SET_T(), access: { canUndo: false } }))).includes(M.WORDS.staffUndoReason), "the default reason");

@@ -57,14 +57,16 @@ export async function frameOrderOnce(page, want, { doc = "doc_home", ms = 3000 }
 export const upToDate = (page) => page.locator('[data-preview-status="Up to date"]').waitFor();
 export const railOrder = (page) => page.locator("[data-studio-sections] [data-section-row]").evaluateAll((els) => els.map((el) => el.getAttribute("data-section-row")));
 
-export async function openStudio(drill, role, path = "/admin/studio") {
+// rows: false for a page with no sections (the seeded About draft): then the
+// rail itself is waited for, not its first row
+export async function openStudio(drill, role, path = "/admin/studio", { rows = true } = {}) {
   const page = await signIn(drill, role);
   await stubImages(page.context());
   await consent(page.context()); // the frame is the storefront: no cookie banner over it
   const status = await open(page, path);
   drill.check(status === 200, `${role}: /admin/studio answers 200`, status);
   await page.locator("[data-studio]").waitFor();
-  await page.locator("[data-studio-sections] [data-section-row]").first().waitFor();
+  await page.locator(rows ? "[data-studio-sections] [data-section-row]" : "[data-studio-sections]").first().waitFor();
   return page;
 }
 
