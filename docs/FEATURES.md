@@ -106,6 +106,11 @@ Ticked only where a suite that proves it passed on `main` 68f31cc (`pnpm test`: 
 - [x] A shopper sees a delivery estimate and live tracking from Shiprocket on the order page
 - [x] A founder can ask the AI copilot for a starter store, product SEO and FAQs, or offer ideas, and gets drafts only, within a daily token budget and with no shopper data sent
 
+## Phase 10: publishing where you edit (owner request 2026-11-30)
+
+- [ ] A founder publishes each page, product content, collection content and the store design from its own editor (Publish, schedule, take offline, undo in place), and the separate Publishing area leaves the navigation; support sees each item's live/draft state read-only and can't publish.
+- [ ] A founder opens a History tab on any page, product content, collection content or design to see every published and saved revision (who, when, what changed against the current draft) and restores one as a new draft, like WordPress revisions; support can read the history but not restore.
+
 ## Later (not planned yet)
 
 - The order page's own token (`?token=`) is reported by the storefront's Google and Meta scripts like the review link was; strip it and gate pixels there too (Phase 9 line 1 review)
