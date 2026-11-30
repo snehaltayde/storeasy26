@@ -146,8 +146,13 @@ export default function StudioPublishing({ api, targetId, draftHash = null, can 
       setUndo(r?.ok ? lastUndoOf(r.data?.rows, targetId) : null);
     }
   }, [api, targetId, can.publish]);
+  // a new target starts empty (its chip reads Checking…); a re-read of the
+  // same one (after an Undo, a schedule, a publish) keeps the menu open, so the
+  // Undo's own "done" words stay on screen
   useEffect(() => {
     setDoc(null);
+  }, [targetId]);
+  useEffect(() => {
     read();
   }, [read, version, tick]);
   const changed = () => {
