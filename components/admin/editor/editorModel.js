@@ -51,8 +51,8 @@ export const WORDS = Object.freeze({
   showPreview: "Show the preview",
   hidePreview: "Hide the preview",
   goBackToLive: "Go back to the live version",
-  goBackConfirm: "Go back to the live version? Your current draft is kept in Earlier versions.",
-  goBackDone: "Your draft is back to the live version. The draft you had is in Earlier versions.",
+  goBackConfirm: "Go back to the live version? Your current draft is kept in History.",
+  goBackDone: "Your draft is back to the live version. The draft you had is in History.",
   notFoundSingleton: (label) => `${label} hasn't been changed on this store yet, so there is nothing to edit until you start it.`,
   start: "Start editing",
   loading: (label) => `Opening ${label}…`,
@@ -281,7 +281,7 @@ const idOfArgs = (args) => (typeof args === "string" ? args : isObj(args) && typ
 const openingFlags = (extra) => ({ checkOpening: isObj(extra) && extra.checkOpening === true, confirmOpen: isObj(extra) && extra.confirmOpen === true });
 export const storeDocument = (s) => ({ ...(s.document || {}), id: s.id, type: s.type, body: s.body, revision: s.revision, draftHash: s.draftHash });
 
-// documentsApi.call for the publish panel, Undo and Earlier versions, with
+// documentsApi.call for the publish panel, Undo and History, with
 // every write to the open document routed through its store, so autosave is
 // flushed and held and the store takes the server's new draft:
 //   getDocument        the store's acknowledged document, after a flush
@@ -571,7 +571,7 @@ export const showDesignFor = (documentId) => documentId === "doc_design";
 //   null          the frame shows them
 export const DESIGN_WORDS = Object.freeze({
   hidden: PREVIEW_WORDS.designHidden,
-  unreadable: "Your new colours couldn't be read, so the preview shows your live colours. Try again. If it keeps happening, go back to an earlier version of your design in Earlier versions.",
+  unreadable: "Your new colours couldn't be read, so the preview shows your live colours. Try again. If it keeps happening, go back to an earlier version of your design in History.",
 });
 export function designProblem(frameState, { sessionShowsDesign = null } = {}) {
   if (!designHiddenIn(frameState)) return null;
@@ -885,7 +885,7 @@ export const PRODUCT_WORDS = Object.freeze({
   orphanWords: "This product isn't in your Shopify catalog any more, so shoppers can't see it. Your edits are kept here until you discard them.",
   orphanReset: "Reset isn't available: there is no Shopify version to go back to.",
   discard: "Discard edits",
-  discardConfirm: "Discard every edit of this product? Shoppers can't see it either way. The edits are kept in Earlier versions.",
+  discardConfirm: "Discard every edit of this product? Shoppers can't see it either way. The edits are kept in History.",
   discardStaff: "Only an owner or admin can discard these edits.",
   readOnly: "You can look at this, but your role can't change it. Ask the store owner or an admin.",
   untouched: "Nothing has been changed on this product yet. It shows what Shopify sends.",

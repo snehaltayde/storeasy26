@@ -545,7 +545,7 @@ await t("keepAsEarlierDraft dedupes an identical body (and one that differs only
   before = await dump();
   const full = await keep(d.id, body(10));
   likeShape(full, "keepAsEarlierDraft", "tooManyKept");
-  eq(full.body.error, "There are already 10 kept drafts for this page. Open Earlier versions to tidy them.", "words:");
+  eq(full.body.error, "There are already 10 kept drafts for this page. Open History to see them.", "words:");
   eq((await keep(d.id, body(3))).status, 200, "an identical body still dedupes at the cap:");
   await unchanged(before, "at the cap");
 

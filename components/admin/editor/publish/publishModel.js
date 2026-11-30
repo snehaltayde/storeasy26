@@ -1,5 +1,5 @@
 // P3-PUBLISHUI (PUB-02, PUB-03, PUB-04, PUB-05, PUB-09): the logic of the
-// publish panel, Undo, take offline, Earlier versions and Recently published.
+// publish panel, Undo, take offline, History and Recently published.
 // Plain JS, no React and no DOM: the components in this folder only render
 // what these functions return, so node tests drive every interaction here
 // (phase 3 plan B5).
@@ -93,10 +93,10 @@ export const WORDS = Object.freeze({
   undoLoading: "Checking what Undo changes…",
   undoNothing: "There's nothing earlier to undo.",
   firstVersion: "This is the first published version. Edit it, or go back to your starting design.",
-  earlierVersionsLink: "Open Earlier versions",
+  earlierVersionsLink: "Open History",
   liveNow: (labels) => `Live now: ${listWords(labels)}.`,
   offlineNow: (labels) => `Offline now: ${listWords(labels)}. To bring ${labels.length === 1 ? "it" : "them"} back, open ${labels.length === 1 ? "it" : "each one"} in the editor and publish again.`,
-  keptInEarlier: "Newer changes are kept in Earlier versions.",
+  keptInEarlier: "Newer changes are kept in History.",
   offlineTitle: (label) => `Take ${q(label)} offline?`,
   offlineWhat: "Shoppers can't open it any more. Your draft keeps its text, so you can publish it again later.",
   offlineLinkers: "These live pages link to it, so their links will stop working:",
@@ -964,7 +964,7 @@ export function undoOutcomeOf(target, result) {
     const d = r.data || {};
     if (d.nothing) return { phase: "done", words: d.message || WORDS.undoNothing, lines: [], savedVersion: false };
     if (target.kind === "set" && Array.isArray(d.documents)) {
-      const kept = typeof d.message === "string" && d.message.includes("Earlier versions");
+      const kept = typeof d.message === "string" && d.message.includes("kept in History");
       // P3-FIX3: the server's own words name which pages are live again,
       // which went offline and which stayed as they were (nothing earlier),
       // and say so when nothing was undone at all

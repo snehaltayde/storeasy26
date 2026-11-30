@@ -511,7 +511,7 @@ await t("unit: Undo of a journal post's publish puts the earlier post back throu
   eq(row.version, (await current("docs", p.id)).publishedVersionId, "the index names the fresh version:");
 });
 
-await t("unit (negative): newer unpublished edits are kept as an undo_saved version, listed by listHistory with its note, survive 25 later autosaves, and the response names 'Earlier versions'", async () => {
+await t("unit (negative): newer unpublished edits are kept as an undo_saved version, listed by listHistory with its note, survive 25 later autosaves, and the response names 'History'", async () => {
   const d = await create("docs", "page", { body: page("keep-mine", "Keep mine", "One.") });
   published(await publishApi("docs", d.id), "v1");
   await saveAndPublish("docs", d.id, page("keep-mine", "Keep mine", "Two."));
@@ -519,8 +519,8 @@ await t("unit (negative): newer unpublished edits are kept as an undo_saved vers
   await save("docs", d.id, newer);
   const r = await undoApi("docs", d.id, (await lastLog("docs", d.id)).id);
   likeShape(r, SHAPES.undo.outcomes.ok, "undo");
-  ok(r.body.savedVersion && r.body.savedVersion.where === "Earlier versions", "savedVersion names Earlier versions");
-  ok(r.body.message.includes("Earlier versions"), `the message names it: ${r.body.message}`);
+  ok(r.body.savedVersion && r.body.savedVersion.where === "History", "savedVersion names History");
+  ok(r.body.message.includes("kept in History"), `the message names it: ${r.body.message}`);
   const saved = await sql("SELECT * FROM document_versions WHERE id = ?", [r.body.savedVersion.id]);
   eq([saved[0].kind, saved[0].note, saved[0].document_id], ["undo_saved", "Saved before Undo", d.id], "the kept version:");
   eq(stripped(JSON.parse(String(saved[0].body))), stripped(newer), "it holds the newer words:");
@@ -680,7 +680,7 @@ await t("unit: whole-set Undo after a 3-document publishSet restores all three i
   await unchanged(beforeDry, "set dry run", st);
   const r = await api({ undoSet: { setId: s2.setId, members } }, { store: st });
   likeShape(r, SHAPES.undoSet.outcomes.ok, "undoSet");
-  eq(r.body.message, "“Set a”, “Set b” and “Set c” are live again, as they were before that publish. Newer changes to “Set b” are kept in Earlier versions.", "message:");
+  eq(r.body.message, "“Set a”, “Set b” and “Set c” are live again, as they were before that publish. Newer changes to “Set b” are kept in History.", "message:");
   eq((await sql("SELECT count(*) AS n FROM releases", [], st))[0].n, releasesBefore + 1, "one release:");
   for (const n of ["a", "b", "c"]) eq(await liveText(st, `set-${n}`), [`${n} one.`], `set-${n} back:`);
   const undoRows = await sql("SELECT set_id, document_id, saved_version_id FROM publish_log WHERE action = 'undo' AND undoes_log_id IN (?, ?, ?)", members.map((m) => m.logId), st);

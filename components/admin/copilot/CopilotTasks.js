@@ -22,7 +22,7 @@ import { ProductPicker } from "./ProductPicker";
 const API = "/api/admin/copilot";
 
 const TASK_CARDS = [
-  { task: "starter", title: "Starter store", description: "A home page draft: a hero, a row of featured products, a short about text and shopper questions. If your home page has unpublished edits, the draft is kept in Earlier versions instead." },
+  { task: "starter", title: "Starter store", description: "A home page draft: a hero, a row of featured products, a short about text and shopper questions. If your home page has unpublished edits, the draft is kept in History instead." },
   { task: "product_seo", title: "Product SEO and FAQs", description: "For up to 10 products: a search title, a search description and up to six questions with answers, as drafts in the editor." },
   { task: "offer_ideas", title: "Offer ideas", description: "Up to three offers, created switched off and never more than 30% off. Try each one in the simulator before turning it on." },
 ];

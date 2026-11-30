@@ -94,7 +94,7 @@ export default function StatusLine({ save = null, preview = null, closed = false
       )}
       {!readOnly && s.conflict && (
         <Notice tone="warning" title={s.conflict.words} data-conflict-banner="">
-          <p>Your text is still here. Choose which version to keep. The other one is kept in Earlier versions.</p>
+          <p>Your text is still here. Choose which version to keep. The other one is kept in History.</p>
           <div className="mt-2 flex flex-wrap gap-2" data-conflict="">
             <RoleGate role={role} action="storefront.write" mode="hide">
               <Button size="xs" onClick={on.useNewer}>

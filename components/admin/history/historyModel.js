@@ -47,6 +47,11 @@ export const HISTORY_WORDS = Object.freeze({
   failed: "Something went wrong on our side, so nothing was restored. Try again.",
   notRestorable: "This is a record of what happened. It can't be restored.",
   pick: "Pick a version to see what restoring it would change.",
+  listLabel: "Versions and events, newest first",
+  eventTag: "Not a version",
+  backToList: "Back to the list",
+  titleOf: (label) => (label ? `History of ${label}` : "History"),
+  backToEditing: "Back to editing",
 });
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

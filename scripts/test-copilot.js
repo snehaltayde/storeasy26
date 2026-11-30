@@ -340,7 +340,7 @@ await t("product SEO and FAQs on 2 products: product_content drafts with seo_tit
 });
 
 let LIVE0 = null;
-await t("starter store: a home draft (hero, featured products, text, FAQ) when home has no unpublished edits; with edits it is kept in Earlier versions only", async () => {
+await t("starter store: a home draft (hero, featured products, text, FAQ) when home has no unpublished edits; with edits it is kept in History only", async () => {
   const before = await counts();
   LIVE0 = await homeLive();
   eq(await a.run(async () => (await libsql.execute("SELECT count(*) AS n FROM documents WHERE id = 'doc_home'")).rows[0].n), 0, "this store has no home page yet:");
@@ -364,7 +364,7 @@ await t("starter store: a home draft (hero, featured products, text, FAQ) when h
   await a.run(() => libsql.execute("UPDATE documents SET published_hash = 'x-not-the-draft' WHERE id = 'doc_home'"));
   const r2 = await call("owner", "copilot", "POST", { body: { task: "starter" } });
   eq([r2.status, r2.body.refs[0].applied], [200, false], "second run kept as a version:");
-  ok(/Earlier versions/.test(r2.body.message), "says where it is");
+  ok(/kept in History/.test(r2.body.message), "says where it is");
   const draftAfter = await a.run(async () => (await libsql.execute("SELECT draft_hash, revision FROM documents WHERE id = 'doc_home'")).rows[0]);
   eq([draftAfter.draft_hash, Number(draftAfter.revision)], [draftBefore.draft_hash, Number(draftBefore.revision)], "the draft is untouched:");
   await a.run(() => libsql.execute("UPDATE documents SET published_hash = NULL WHERE id = 'doc_home'"));

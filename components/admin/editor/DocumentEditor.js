@@ -20,7 +20,9 @@ import { MediaPicker } from "../shared/MediaPicker";
 import { fetchRefs } from "../shared/RefPicker";
 import { PublishPanelView } from "./publish/PublishPanel";
 import UndoNotice from "./publish/UndoNotice";
+import { ArrowLeft, History as HistoryIcon } from "lucide-react";
 import HistoryPanel from "../history/HistoryPanel";
+import { HISTORY_WORDS } from "../history/historyModel";
 import StateChip from "./publish/StateChip";
 import ScheduledNotice from "./publish/ScheduledNotice";
 import { createPublishFlow, WORDS as PUBLISH_WORDS } from "./publish/publishModel";
@@ -286,6 +288,16 @@ export function EditorView({
   const chipDoc = state ? { live, unpublishedChanges: live ? state.draftHash !== state.document?.publishedHash : false, publishedVersionId: state.document?.publishedVersionId ?? null, undoneVersionId: state.document?.undoneVersionId ?? null, schedule } : null;
   const tab = PANES.includes(paneTab) ? paneTab : "edit";
   const ready = Boolean(state) && !staleEntity;
+  const historyOpen = ready && history && Boolean(state?.id);
+  // focus follows the History tab: its title when it opens, the tab when it shuts
+  const historyTabRef = useRef(null);
+  const historyTitleRef = useRef(null);
+  const historyWas = useRef(historyOpen);
+  useEffect(() => {
+    if (historyOpen && !historyWas.current) historyTitleRef.current?.focus();
+    if (!historyOpen && historyWas.current) historyTabRef.current?.focus();
+    historyWas.current = historyOpen;
+  }, [historyOpen]);
   const loading = load.status === "loading" || (!state && load.status === "ready");
 
   const actions = state && (
@@ -318,8 +330,9 @@ export function EditorView({
         <UndoNotice target={{ kind: "offline", label, id: state.id, revision: state.revision }} label="Take this page offline" call={call} access={access} onUndone={on.afterUndo} />
       )}
 
-      <Button size="sm" variant={history ? "secondary" : "ghost"} aria-pressed={history} onClick={on.toggleHistory} data-history-tab="" data-read-control="">
-        {history ? "Hide history" : "History"}
+      <Button size="sm" variant={history ? "secondary" : "ghost"} ref={historyTabRef} aria-pressed={history} onClick={on.toggleHistory} data-history-tab="" data-read-control="">
+        <HistoryIcon aria-hidden />
+        {HISTORY_WORDS.title}
       </Button>
       {schedule && (
         <div className="basis-full">
@@ -487,13 +500,7 @@ export function EditorView({
             <span data-switch-note="">{switchNote}</span>
           </Notice>
         )}
-        {ready && history && state?.id && (
-          // Phase 10 line 2: the History tab (replaces Earlier versions)
-          <div className="max-h-96 overflow-y-auto rounded-lg border border-border bg-card p-3" data-history-panel="">
-            <HistoryPanel documentId={state.id} call={call} canRestore={canWrite} onRestore={canWrite ? on.restore : undefined} />
-          </div>
-        )}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className={cn("flex items-center gap-2 md:hidden", historyOpen && "hidden")}>
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={tab} onValueChange={(v) => v && on.setPane?.(v)} aria-label="Show" className="w-full" data-editor-tabs="" data-read-control="">
             {PANES.map((p) => (
               <ToggleGroupItem key={p} value={p} className="flex-1" data-pane-tab={p} data-read-control="">
@@ -502,7 +509,7 @@ export function EditorView({
             ))}
           </ToggleGroup>
         </div>
-        {!writing && (
+        {!writing && !historyOpen && (
           <div className="hidden md:flex lg:hidden">
             <Button size="xs" variant="outline" onClick={on.toggleTabletPreview} aria-pressed={tabletPreview} data-tablet-preview="" data-read-control="">
               {tabletPreview ? "Show the settings" : "Show the preview"}
@@ -511,8 +518,28 @@ export function EditorView({
         )}
       </header>
 
+      {historyOpen && (
+        // Phase 10 line 2: the History tab takes the editing frame's place
+        // (the frame stays mounted, only hidden, so the preview never reloads):
+        // the versions beside the one picked, stacked on a phone
+        <section aria-labelledby="editor-history-title" className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 md:px-6" data-history-panel="">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 ref={historyTitleRef} tabIndex={-1} id="editor-history-title" className="text-lg font-semibold text-foreground outline-none">
+              {HISTORY_WORDS.titleOf(label)}
+            </h2>
+            <Button size="sm" variant="outline" onClick={on.toggleHistory} data-read-control="" data-history-close="">
+              <ArrowLeft aria-hidden />
+              {HISTORY_WORDS.backToEditing}
+            </Button>
+          </div>
+          <HistoryPanel documentId={state.id} call={call} canRestore={canWrite} onRestore={canWrite ? on.restore : undefined} />
+        </section>
+      )}
       <div
-        className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(17rem,21rem)_minmax(0,1fr)] 2xl:grid-cols-[15rem_minmax(20rem,24rem)_minmax(0,1fr)]"
+        className={cn(
+          "grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(17rem,21rem)_minmax(0,1fr)] 2xl:grid-cols-[15rem_minmax(20rem,24rem)_minmax(0,1fr)]",
+          historyOpen && "hidden",
+        )}
         data-editor-frame=""
         data-editor-layout={!writing && ready ? "" : undefined}
         data-entity-layout={entityDoc && ready && !writing ? "" : undefined}
@@ -703,7 +730,6 @@ export default function DocumentEditor({ document: entry, note = null, entity: e
     async (id) => {
       const mine = ++openSeq.current;
       setLoad({ status: "loading" });
-      setVersions(null);
       setGoBack(null);
       setPending({});
       const r = await api.call("getDocument", id);

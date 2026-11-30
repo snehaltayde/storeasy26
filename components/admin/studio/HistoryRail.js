@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import HistoryPanel from "../history/HistoryPanel";
+import { HISTORY_WORDS } from "../history/historyModel";
 
 // Phase 10 line 2: the Studio rail's History tab. It shows the history of
 // `targetId`: the open document, or doc_design when the rail's Design tab was
@@ -31,5 +32,12 @@ export default function HistoryRail({ studio, targetId, onRestored }) {
     [studio, api, targetId, onRestored],
   );
   if (!targetId || !api) return null;
-  return <HistoryPanel key={targetId} documentId={targetId} call={call} canRestore={canRestore} onRestore={canRestore ? restore : undefined} />;
+  // the rail follows the open page (or the design), so it names which one
+  const label = (studio?.docs || []).find((d) => d?.id === targetId)?.label || (targetId === studio?.state?.id ? studio?.state?.document?.label : null) || (targetId === "doc_design" ? "Design" : null);
+  return (
+    <div className="space-y-3" data-history-rail="">
+      <h2 className="text-sm font-semibold text-foreground">{HISTORY_WORDS.titleOf(label)}</h2>
+      <HistoryPanel key={targetId} layout="stack" documentId={targetId} call={call} canRestore={canRestore} onRestore={canRestore ? restore : undefined} />
+    </div>
+  );
 }
