@@ -20,7 +20,9 @@ import { WORDS, createUndoFlow, undoDenied, undoDeniedReason } from "./publishMo
 //   onDocument, onUndone, onOpenEarlierVersions
 //   flow      an existing createUndoFlow() (tests, or a host that shares one)
 
-export function UndoNoticeView({ state, target, note = null, label, access = null, onStart, onConfirm, onCancel, onOpenEarlierVersions }) {
+//   itemVariant, itemClassName, itemIcon   how the Undo button looks where it
+//             sits (Phase 10: a row in the Studio's Publishing menu)
+export function UndoNoticeView({ state, target, note = null, label, access = null, onStart, onConfirm, onCancel, onOpenEarlierVersions, itemVariant = "secondary", itemClassName = "", itemIcon = null }) {
   if (note) return <p className="text-[13px] text-muted-foreground">{note}</p>;
   if (!target) return null;
   const s = state || { phase: "idle" };
@@ -29,7 +31,7 @@ export function UndoNoticeView({ state, target, note = null, label, access = nul
   return (
     <div className="space-y-2" data-undo="">
       {!denied && (s.phase === "idle" || s.phase === "loading") && (
-        <Button size="sm" busy={s.phase === "loading"} onClick={onStart}>
+        <Button size="sm" variant={itemVariant} className={itemClassName} icon={itemIcon} busy={s.phase === "loading"} onClick={onStart}>
           {label || (target.kind === "set" ? WORDS.undoAll(target.members.length) : target.kind === "offline" ? WORDS.offlineConfirm : WORDS.undo)}
         </Button>
       )}
@@ -94,7 +96,7 @@ export function UndoNoticeView({ state, target, note = null, label, access = nul
   );
 }
 
-export default function UndoNotice({ target, call, note = null, label, access = null, onDocument, onUndone, onOpenEarlierVersions, flow: given }) {
+export default function UndoNotice({ target, call, note = null, label, access = null, onDocument, onUndone, onOpenEarlierVersions, flow: given, itemVariant, itemClassName, itemIcon }) {
   const flow = useMemo(() => given || createUndoFlow({ call, onDocument, onUndone, access }), [given]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
   return (
@@ -108,6 +110,9 @@ export default function UndoNotice({ target, call, note = null, label, access = 
       onConfirm={() => flow.confirm()}
       onCancel={() => flow.cancel()}
       onOpenEarlierVersions={onOpenEarlierVersions}
+      itemVariant={itemVariant}
+      itemClassName={itemClassName}
+      itemIcon={itemIcon}
     />
   );
 }

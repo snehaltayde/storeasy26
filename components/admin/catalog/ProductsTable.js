@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ImageIcon, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { whenWords } from "@/lib/admin/schedule";
+import { StateGlyph } from "@/components/kit/state-glyph";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/kit/data-table";
@@ -34,20 +35,24 @@ export async function fetchCatalog(params) {
   return body;
 }
 
+// Phase 10 line 1: the content's state in the same words and glyphs as the
+// documents' StateChip (Live · Changes not published · Scheduled for <time>);
+// "Shopify only" and "No longer in Shopify" are the catalog's own. The keys
+// (data-content-state) are lib/admin/catalog-browse.js's and stay as they are.
 export const CONTENT_WORDS = Object.freeze({
-  published: ["Published", "success"],
-  draft: ["Draft changes", "warning"],
-  shopify_only: ["Shopify only", "muted"],
-  gone: ["No longer in Shopify", "danger"],
+  published: ["Live", "success", "live"],
+  draft: ["Changes not published", "warning", "changes"],
+  shopify_only: ["Shopify only", "muted", "never"],
+  gone: ["No longer in Shopify", "danger", "offline"],
 });
 
-// Phase 10 line 1: a pending schedule reads "Scheduled for <time>"
+// a pending schedule reads "Scheduled for <time>"
 export function ContentBadge({ state, schedule = null }) {
   const scheduled = schedule && (schedule.status === "pending" || schedule.status === "running");
-  const [label, tone] = scheduled ? [`Scheduled for ${whenWords(schedule.at)}`, "info"] : CONTENT_WORDS[state] || CONTENT_WORDS.shopify_only;
+  const [label, tone, glyph] = scheduled ? [`Scheduled for ${whenWords(schedule.at)}`, "info", "scheduled"] : CONTENT_WORDS[state] || CONTENT_WORDS.shopify_only;
   return (
     <Badge variant={tone} data-content-state={scheduled ? "scheduled" : state}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current opacity-80" />
+      <StateGlyph state={glyph} />
       {label}
     </Badge>
   );

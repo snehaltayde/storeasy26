@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AlertTriangle, Clock } from "lucide-react";
 import { Banner, Button } from "../fields/parts";
 import { SCHEDULE_WORDS, noticeActionsFor, scheduleErrorOf, scheduleNoticeOf } from "./scheduleModel";
 
@@ -18,15 +19,17 @@ export function ScheduledNoticeView({ notice, actions = [], busy = false, error 
   if (!notice) return null;
   const label = { cancelSchedule: SCHEDULE_WORDS.cancelSchedule, publishNow: SCHEDULE_WORDS.publishNow, scheduleAgain: SCHEDULE_WORDS.scheduleAgain, dismiss: SCHEDULE_WORDS.dismiss };
   return (
-    <div data-scheduled-notice="" data-tone={notice.tone}>
+    <div role="status" data-scheduled-notice="" data-tone={notice.tone}>
       <Banner
         tone={notice.tone}
+        icon={notice.tone === "warning" ? AlertTriangle : Clock}
+        wrapActions
         title={notice.words}
         actions={
           actions.length ? (
             <div className="flex flex-wrap gap-2">
               {actions.map((a) => (
-                <Button key={a} size="sm" variant={a === "publishNow" ? "primary" : "secondary"} busy={busy && (a === "cancelSchedule" || a === "dismiss")} disabled={busy} onClick={() => onAction?.(a)} data-schedule-action={a}>
+                <Button key={a} size="sm" variant={a === "publishNow" ? "primary" : a === "dismiss" ? "ghost" : "secondary"} busy={busy && (a === "cancelSchedule" || a === "dismiss")} disabled={busy} onClick={() => onAction?.(a)} data-schedule-action={a}>
                   {label[a]}
                 </Button>
               ))}
@@ -34,7 +37,11 @@ export function ScheduledNoticeView({ notice, actions = [], busy = false, error 
           ) : null
         }
       />
-      {error && <p className="mt-1 text-[13px] text-destructive">{error.words}</p>}
+      {error && (
+        <p role="alert" className="mt-1 text-[0.8125rem] text-destructive">
+          {error.words}
+        </p>
+      )}
     </div>
   );
 }

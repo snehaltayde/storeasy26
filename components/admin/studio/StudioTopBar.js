@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Maximize2, Minimize2, Redo2, Undo2 } from "lucide-react";
+import { Loader2, Maximize2, Minimize2, Redo2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createNavGuard } from "../editor/editorModel";
@@ -159,7 +159,8 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
     setPreparing(null);
     if (!p.ok) return setBlocked(p.message);
     setBlocked(null);
-    setDialog({ rows: publishRows(p.documents, { touched: studio.model?.touched?.() || [] }), key: Date.now(), later: later === true });
+    // Publish later from the menu acts on the document on screen: it starts ticked
+    setDialog({ rows: publishRows(p.documents, { touched: studio.model?.touched?.() || [] }), key: Date.now(), later: later === true, preselect: later === true ? targetId || openId || null : null });
   };
 
   return (
@@ -171,7 +172,7 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
         {label}
       </h1>
       <Select value={openId} onValueChange={switchTo}>
-        <SelectTrigger size="sm" className="max-w-56" aria-label={TOP_WORDS.switcher} data-studio-switcher="" data-read-control="">
+        <SelectTrigger size="sm" className="max-w-56 max-sm:max-w-none max-sm:flex-1" aria-label={TOP_WORDS.switcher} data-studio-switcher="" data-read-control="">
           <SelectValue placeholder={label}>{label}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -182,7 +183,8 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
           ))}
         </SelectContent>
       </Select>
-      <div className="min-w-0 flex-1">{statusLine}</div>
+      {/* on a phone the save line takes its own row under the controls */}
+      <div className="min-w-0 max-sm:order-1 max-sm:basis-full sm:flex-1">{statusLine}</div>
       {can.write && (
         <>
           <Button type="button" size="sm" variant="ghost" disabled={!h.undo} onClick={() => studio.undo()} aria-label="Undo" title="Undo (⌘Z)" data-studio-undo="">
@@ -193,7 +195,7 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
           </Button>
         </>
       )}
-      <Button type="button" size="sm" variant="ghost" onClick={toggleFull} aria-label={full ? TOP_WORDS.leaveFullScreen : TOP_WORDS.fullScreen} title={full ? TOP_WORDS.leaveFullScreen : TOP_WORDS.fullScreen} data-studio-fullscreen="" data-read-control="">
+      <Button type="button" size="sm" variant="ghost" className="max-sm:hidden" onClick={toggleFull} aria-label={full ? TOP_WORDS.leaveFullScreen : TOP_WORDS.fullScreen} title={full ? TOP_WORDS.leaveFullScreen : TOP_WORDS.fullScreen} data-studio-fullscreen="" data-read-control="">
         {full ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
       </Button>
       <StudioPublishing
@@ -205,23 +207,27 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
         onPublish={() => startPublish(false)}
         onPublishLater={() => startPublish(true)}
         onChanged={() => setVersion((v) => v + 1)}
+        publishSlot={
+          can.publish ? (
+            <Button type="button" size="sm" className="rounded-r-none" disabled={!!preparing} aria-busy={!!preparing} onClick={() => startPublish(false)} data-studio-publish="">
+              {preparing && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
+              {TOP_WORDS.publish}
+            </Button>
+          ) : null
+        }
       />
-      {can.publish ? (
-        <Button type="button" size="sm" disabled={!!preparing} aria-busy={!!preparing} onClick={() => startPublish(false)} data-studio-publish="">
-          {TOP_WORDS.publish}
-        </Button>
-      ) : can.write ? (
-        <p className="text-sm text-muted-foreground" data-studio-ask-admin="">
+      {can.publish ? null : can.write ? (
+        <p className="text-[0.8125rem] text-muted-foreground" data-studio-ask-admin="">
           {TOP_WORDS.askAdmin}
         </p>
       ) : null}
       {(preparing || blocked) && (
-        <p role="alert" className="w-full text-sm text-muted-foreground" data-studio-blocked="">
+        <p role={preparing ? "status" : "alert"} className={preparing ? "w-full text-[0.8125rem] text-muted-foreground" : "w-full text-[0.8125rem] text-destructive"} data-studio-blocked="">
           {preparing || blocked}
         </p>
       )}
       {published && (
-        <p role="status" className="text-sm text-muted-foreground" data-studio-published="">
+        <p role="status" className={published.ok ? "text-[0.8125rem] text-success" : "text-[0.8125rem] text-destructive"} data-studio-published="">
           {published.ok ? TOP_WORDS.published : published.message || "Couldn't publish."}
         </p>
       )}
@@ -232,6 +238,7 @@ export default function StudioTopBar({ studio, label = "", statusLine = null, on
           rows={dialog.rows}
           run={run}
           startLater={dialog.later}
+          preselect={dialog.preselect}
           onScheduled={() => {
             setDialog(null);
             setVersion((v) => v + 1);

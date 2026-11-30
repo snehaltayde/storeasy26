@@ -62,7 +62,7 @@ const ok = (v, m = "") => {
 };
 
 const KIT = "components/kit";
-const PARTS = ["page-header", "status-badge", "empty-state", "money-cell", "role-gate", "data-table", "toast", "copy-button", "storeasy-mark"];
+const PARTS = ["page-header", "status-badge", "empty-state", "money-cell", "role-gate", "data-table", "toast", "copy-button", "storeasy-mark", "state-glyph"];
 
 // Next's SWC compiles components/kit, components/ui and lib/ (CommonJS out);
 // packages come from node_modules
@@ -320,6 +320,16 @@ await t("DataTable footer: \"1–50 of N\" with Previous/Next, or Load more", ()
   ok(/>Loading…<\/button>/.test(html(h(DT.DataTable, { columns: COLUMNS, rows: many, footer: { total: 120, onLoadMore: () => {}, loadingMore: true } }))), "loading more:");
   ok(!html(h(DT.DataTable, { columns: COLUMNS, rows: many, footer: { total: 50, onLoadMore: () => {} } })).includes("Load more"), "everything loaded: no Load more:");
   ok(!html(h(DT.DataTable, { columns: COLUMNS, rows: many })).includes("data-table-footer"), "no footer prop, no footer:");
+});
+
+// ---------- 6b. state glyphs (Phase 10 line 1) ----------
+await t("StateGlyph: every publishing state has its own shape, hidden from screen readers (the words carry it); the loader turns only without reduced motion", async () => {
+  const SG = await load(`${KIT}/state-glyph.js`);
+  const states = ["live", "changes", "never", "offline", "scheduled", "checking"];
+  const marks = states.map((s) => html(h(SG.StateGlyph, { state: s })));
+  for (const [i, m] of marks.entries()) ok(m.includes(`data-glyph="${states[i]}"`) && m.includes('aria-hidden="true"'), `${states[i]}: ${m.slice(0, 120)}`);
+  eq(new Set(Object.values(SG.STATE_GLYPHS)).size, states.length, "one shape per state:");
+  ok(marks[5].includes("motion-safe:animate-spin") && !marks.slice(0, 5).some((m) => m.includes("animate-spin")), "only checking turns, and only motion-safe");
 });
 
 // ---------- 7. imports ----------

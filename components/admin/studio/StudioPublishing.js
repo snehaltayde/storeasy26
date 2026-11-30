@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleOff, Clock, History, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/components/ui/utils";
 import StateChip from "../editor/publish/StateChip";
 import UndoNotice from "../editor/publish/UndoNotice";
 import ScheduledNotice from "../editor/publish/ScheduledNotice";
@@ -25,6 +27,7 @@ import { areaHref } from "@/lib/admin/area-href";
 // listRecentlyPublished (the last publish this document can undo).
 export const STUDIO_PUBLISHING_WORDS = Object.freeze({
   menu: "Publishing",
+  menuFor: (label) => `Publishing options for ${label}`,
   publish: "Publish",
   undoLast: "Undo last publish",
   takeOffline: "Take offline",
@@ -46,45 +49,75 @@ export function lastUndoOf(rows, id) {
   return row ? { kind: "one", label: row.label, undo: row.undo } : null;
 }
 
-export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = null, call, onPublish, onPublishLater, onChanged }) {
+// A row in the Publishing menu: full width, icon first, 40px on touch
+const ITEM = "h-8 w-full justify-start gap-2 px-2 font-normal pointer-coarse:h-10 [&_svg]:text-muted-foreground";
+
+// The layout is "contents": the chip, the split Publish button and the
+// schedule's notice sit straight in the top bar's own wrapping row, so the
+// notice takes a full row under the bar instead of squeezing the controls.
+//   publishSlot   the top bar's Publish button (publishers only); with the
+//                 menu it forms one split button: [Publish | v]
+export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = null, call, onPublish, onPublishLater, onChanged, publishSlot = null }) {
   const chip = chipDocOf(doc, { draftHash });
   const publish = can.publish === true;
   const access = { canPublish: publish };
+  const [open, setOpen] = useState(false);
+  const pick = (fn) => () => {
+    setOpen(false);
+    fn?.();
+  };
   return (
-    <div className="flex flex-wrap items-center gap-2" data-studio-pub="">
-      <StateChip doc={chip} />
+    <div className="contents" data-studio-pub="">
+      <StateChip doc={chip} className="ml-auto max-w-full sm:ml-0" />
       {!can.write && !publish && (
         <span className="text-xs text-muted-foreground" data-studio-read-only="">
           {STUDIO_PUBLISHING_WORDS.readOnly}
         </span>
       )}
-      {publish && doc && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" size="sm" variant="outline" data-studio-pub-menu="">
-              {STUDIO_PUBLISHING_WORDS.menu}
-              <ChevronDown aria-hidden />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80" data-studio-pub-items="">
-            <Button type="button" size="sm" onClick={onPublish} data-studio-menu="publish">
-              {STUDIO_PUBLISHING_WORDS.publish}
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onPublishLater} data-studio-menu="later">
-              {SCHEDULE_WORDS.publishLater}
-            </Button>
-            {undo && <UndoNotice target={undo} label={STUDIO_PUBLISHING_WORDS.undoLast} call={call} access={access} onUndone={onChanged} />}
-            {isRouteType(doc.type) && doc.publishedVersionId && (
-              <UndoNotice target={{ kind: "offline", label: doc.label, id: doc.id, revision: doc.revision }} label={STUDIO_PUBLISHING_WORDS.takeOffline} call={call} access={access} onUndone={onChanged} />
-            )}
-            <Link href={areaHref(doc, { tab: "history" })} className="rounded-md px-1 text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-studio-menu="history">
-              {STUDIO_PUBLISHING_WORDS.history}
-            </Link>
-          </PopoverContent>
-        </Popover>
+      {publish && (publishSlot || doc) && (
+        <div role="group" aria-label={STUDIO_PUBLISHING_WORDS.menu} className="inline-flex shrink-0">
+          {publishSlot}
+          {doc && (
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  className={cn("px-1.5", publishSlot && "rounded-l-none border-l border-l-primary-foreground/25")}
+                  aria-label={STUDIO_PUBLISHING_WORDS.menuFor(doc.label || "this page")}
+                  title={STUDIO_PUBLISHING_WORDS.menu}
+                  data-studio-pub-menu=""
+                >
+                  <ChevronDown aria-hidden />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 gap-0 p-1" aria-label={STUDIO_PUBLISHING_WORDS.menu} data-studio-pub-items="">
+                <p className="truncate px-2 pt-1.5 pb-1 text-xs text-muted-foreground">{doc.label}</p>
+                <Button type="button" size="sm" variant="ghost" className={ITEM} onClick={pick(onPublishLater)} data-studio-menu="later">
+                  <Clock aria-hidden />
+                  {SCHEDULE_WORDS.publishLater}
+                </Button>
+                {undo && <UndoNotice target={undo} label={STUDIO_PUBLISHING_WORDS.undoLast} call={call} access={access} onUndone={onChanged} itemVariant="ghost" itemClassName={ITEM} itemIcon={<Undo2 aria-hidden />} />}
+                {isRouteType(doc.type) && doc.publishedVersionId && (
+                  <UndoNotice target={{ kind: "offline", label: doc.label, id: doc.id, revision: doc.revision }} label={STUDIO_PUBLISHING_WORDS.takeOffline} call={call} access={access} onUndone={onChanged} itemVariant="ghost" itemClassName={ITEM} itemIcon={<CircleOff aria-hidden />} />
+                )}
+                <Separator className="my-1" />
+                <Link
+                  href={areaHref(doc, { tab: "history" })}
+                  onClick={() => setOpen(false)}
+                  className="flex h-8 items-center gap-2 rounded-md px-2 text-[0.8125rem] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10 [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
+                  data-studio-menu="history"
+                >
+                  <History aria-hidden />
+                  {STUDIO_PUBLISHING_WORDS.history}
+                </Link>
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>
       )}
       {doc?.schedule && (
-        <div className="basis-full">
+        <div className="order-last basis-full">
           <ScheduledNotice schedule={doc.schedule} access={access} call={call} onChanged={onChanged} onPublishNow={onPublish} onScheduleAgain={onPublishLater} />
         </div>
       )}
@@ -93,7 +126,7 @@ export function StudioPublishingView({ doc, draftHash = null, can = {}, undo = n
 }
 
 // targetId: the document the studio shows; version: bumps after a publish
-export default function StudioPublishing({ api, targetId, draftHash = null, can = {}, version = 0, onPublish, onPublishLater, onChanged }) {
+export default function StudioPublishing({ api, targetId, draftHash = null, can = {}, version = 0, onPublish, onPublishLater, onChanged, publishSlot = null }) {
   const [doc, setDoc] = useState(null);
   const [undo, setUndo] = useState(null);
   const [tick, setTick] = useState(0);
@@ -114,5 +147,5 @@ export default function StudioPublishing({ api, targetId, draftHash = null, can 
     setTick((t) => t + 1);
     onChanged?.();
   };
-  return <StudioPublishingView doc={doc} draftHash={draftHash} can={can} undo={undo} call={api?.call} onPublish={onPublish} onPublishLater={onPublishLater} onChanged={changed} />;
+  return <StudioPublishingView doc={doc} draftHash={draftHash} can={can} undo={undo} call={api?.call} onPublish={onPublish} onPublishLater={onPublishLater} onChanged={changed} publishSlot={publishSlot} />;
 }

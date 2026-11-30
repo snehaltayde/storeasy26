@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Palette } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, History, Palette } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,18 +67,24 @@ export function ThemeDraftBar({ state, names, role }) {
     documentsApi.call("getDocument", DESIGN.id).then((g) => setDesign(g?.ok ? g.data?.document ?? null : null));
   }, [reads, state]);
   const history = (
-    <Link href={areaHref(DESIGN, { tab: "history" })} className="self-center text-[0.8125rem] underline-offset-4 hover:underline" data-themes-action="history" data-read-control>
+    <Link
+      href={areaHref(DESIGN, { tab: "history" })}
+      className="inline-flex h-7 items-center gap-1.5 self-center rounded-md px-1.5 text-[0.8125rem] text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background pointer-coarse:h-10"
+      data-themes-action="history"
+      data-read-control
+    >
+      <History aria-hidden className="size-3.5 text-muted-foreground" />
       History
     </Link>
   );
   if (!state?.publishSet?.length) {
     if (!undone || !canPublish) return null;
     return (
-      <Alert data-themes="undo-bar">
-        <Palette aria-hidden="true" />
+      <Alert variant="success" role="status" data-themes="undo-bar">
+        <CheckCircle2 aria-hidden="true" />
         <AlertTitle>{names?.draft || "Your design"} is live on your store.</AlertTitle>
-        <AlertDescription>
-          <div className="mt-2 flex flex-wrap gap-2">
+        <AlertDescription className="text-foreground">
+          <div className="mt-2 flex flex-wrap items-start gap-2">
             <UndoNotice target={undone} label="Undo last publish" call={documentsApi.call} access={{ canPublish: true }} onUndone={() => (setUndone(null), router.refresh())} />
             {history}
           </div>
@@ -131,33 +137,40 @@ export function ThemeDraftBar({ state, names, role }) {
     toast.success("Scheduled.");
   }
 
+  const canWrite = roleAllows(role, "storefront.write");
   return (
-    <Alert variant="warning" data-themes="draft-bar">
-      <Palette aria-hidden="true" />
-      <AlertTitle className="flex flex-wrap items-center gap-2">
-        Your draft uses {names.draft}. Your live store uses {names.live}.
+    <Alert role="region" aria-label="Design draft" className="border-l-4 border-l-warning shadow-card" data-themes="draft-bar">
+      <Palette aria-hidden="true" className="text-warning" />
+      <AlertTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-snug">
+        <span>
+          Your draft uses {names.draft}. Your live store uses {names.live}.
+        </span>
         <StateChip doc={chip} />
       </AlertTitle>
       <AlertDescription>
-        <p>
+        <p className="text-muted-foreground">
           {PREVIEW_NOTE}
-          {extras.length ? " Publishing lets you choose which of your other drafts go live with it." : ""}
+          {extras.length && canPublish ? " Publishing lets you choose which of your other drafts go live with it." : ""}
         </p>
         {error ? (
           <p role="alert" className="mt-2 text-destructive">
             {error}
           </p>
         ) : null}
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant="outline" disabled={!!busy} aria-busy={busy === "preview"} onClick={preview} data-themes-action="preview" data-read-control>
             <ExternalLink aria-hidden /> Preview
           </Button>
-          <RoleGate role={role} action="storefront.publish" reason={NO_PUBLISH}>
+          <RoleGate role={role} action="storefront.publish" reason={NO_PUBLISH} mode="hide">
             <Button type="button" size="sm" disabled={!!busy} aria-busy={busy === "publish"} onClick={openConfirm} data-themes-action="publish">
               Publish
             </Button>
           </RoleGate>
-          {!roleAllows(role, "storefront.publish") ? <span className="self-center text-[0.8125rem] text-muted-foreground">{NO_PUBLISH}</span> : null}
+          {!canPublish && canWrite ? (
+            <span className="text-[0.8125rem] font-medium text-foreground" data-ask-admin="">
+              {NO_PUBLISH}
+            </span>
+          ) : null}
           {history}
         </div>
         {design?.schedule ? (
@@ -198,7 +211,7 @@ export function ThemeDraftBar({ state, names, role }) {
             <AlertDialogFooter>
               <AlertDialogCancel disabled={!!busy}>Cancel</AlertDialogCancel>
               <Button type="button" variant="outline" disabled={!!busy} onClick={() => setLater(true)} data-themes-action="publish-later">
-                {SCHEDULE_WORDS.publishLater}
+                <Clock aria-hidden /> {SCHEDULE_WORDS.publishLater}
               </Button>
               <Button type="button" disabled={!!busy} aria-busy={busy === "publish"} onClick={publish} data-themes-action="publish-confirm">
                 Publish

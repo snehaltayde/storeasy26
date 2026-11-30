@@ -29,6 +29,9 @@ import { isoToLocalInput } from "@/lib/admin/schedule";
 export const PUBLISH_WORDS = Object.freeze({
   title: "Publish your changes",
   intro: "Choose what goes live. Shoppers see it at once.",
+  // Phase 10 line 1: the same dialog while Publish later is open
+  laterTitle: "Publish later",
+  laterIntro: "Choose what goes live and when. Shoppers see it at that time.",
   other: "Other drafts",
   session: "Changed in this session",
   otherEdits: "Has other edits",
@@ -151,8 +154,10 @@ function Row({ row, checked, onChecked, busy }) {
 }
 
 // open: the prepared rows ({ ticked, other }) or null; run: createPublishRun
-export default function StudioPublishDialog({ open, rows, run, onClose, onDone, onFix, onScheduled, startLater = false }) {
-  const [checked, setChecked] = useState(() => Object.fromEntries((rows?.ticked || []).map((r) => [r.id, true])));
+// preselect: a document id that starts ticked too (Publish later from the
+// Studio's menu acts on the page on screen)
+export default function StudioPublishDialog({ open, rows, run, onClose, onDone, onFix, onScheduled, startLater = false, preselect = null }) {
+  const [checked, setChecked] = useState(() => Object.fromEntries([...(rows?.ticked || []).map((r) => [r.id, true]), ...((rows?.other || []).some((r) => r.id === preselect) ? [[preselect, true]] : [])]));
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null);
   const all = [...(rows?.ticked || []), ...(rows?.other || [])];
@@ -186,8 +191,8 @@ export default function StudioPublishDialog({ open, rows, run, onClose, onDone, 
     <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose?.()}>
       <DialogContent data-studio-publish-dialog="">
         <DialogHeader>
-          <DialogTitle>{PUBLISH_WORDS.title}</DialogTitle>
-          <DialogDescription>{all.length ? PUBLISH_WORDS.intro : PUBLISH_WORDS.none}</DialogDescription>
+          <DialogTitle>{later ? PUBLISH_WORDS.laterTitle : PUBLISH_WORDS.title}</DialogTitle>
+          <DialogDescription>{!all.length ? PUBLISH_WORDS.none : later ? PUBLISH_WORDS.laterIntro : PUBLISH_WORDS.intro}</DialogDescription>
         </DialogHeader>
         {rows?.ticked?.length > 0 && (
           <ul aria-label={PUBLISH_WORDS.session} data-publish-group="session">
@@ -226,7 +231,7 @@ export default function StudioPublishDialog({ open, rows, run, onClose, onDone, 
           </div>
         )}
         {later && (
-          <SchedulePickerView value={when} check={check} busy={busy} error={laterError} onChange={setWhen} onSchedule={scheduleGo} onCancel={() => setLater(false)} onReload={() => typeof window !== "undefined" && window.location.reload()} />
+          <SchedulePickerView value={when} check={check} busy={busy} error={laterError} blocked={ids.length ? null : PUBLISH_WORDS.noneTicked} onChange={setWhen} onSchedule={scheduleGo} onCancel={() => setLater(false)} onReload={() => typeof window !== "undefined" && window.location.reload()} />
         )}
         {!later && (
           <DialogFooter>

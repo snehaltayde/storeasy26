@@ -106,14 +106,18 @@ export function Dialog({ open, onClose, title, size = "md", description = null, 
 // A message box: tone info | success | warning | danger, a title, words and
 // actions beside them (the old Banner's props)
 const BANNER = { info: "border-info/30 bg-info/5", success: "border-success/30 bg-success/5", warning: "border-warning/40 bg-warning/10", danger: "border-destructive/30 bg-destructive/5" };
-export function Banner({ tone = "info", title = null, actions = null, className = "", children }) {
+// icon: a lucide icon drawn before the words; wrapActions: the actions drop
+// under the words on a phone instead of squeezing them
+const BANNER_ICON = { info: "text-info", success: "text-success", warning: "text-warning", danger: "text-destructive" };
+export function Banner({ tone = "info", title = null, actions = null, icon: Icon = null, wrapActions = false, className = "", children }) {
   return (
-    <div role={tone === "danger" ? "alert" : undefined} className={cn("flex items-start gap-2.5 rounded-md border px-3 py-2 text-sm text-foreground", BANNER[tone] || BANNER.info, className)}>
-      <div className="min-w-0 flex-1">
+    <div role={tone === "danger" ? "alert" : undefined} className={cn("flex items-start gap-2.5 rounded-md border px-3 py-2 text-sm text-foreground", wrapActions && "flex-wrap sm:flex-nowrap", BANNER[tone] || BANNER.info, className)}>
+      {Icon && <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", BANNER_ICON[tone] || BANNER_ICON.info)} />}
+      <div className={cn("min-w-0 flex-1", wrapActions && "basis-[calc(100%-1.625rem)] sm:basis-auto")}>
         {title && <p className="font-medium">{title}</p>}
         {children && <div className={title ? "mt-0.5 text-muted-foreground" : undefined}>{children}</div>}
       </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+      {actions && <div className={cn("shrink-0", wrapActions && "w-full pl-6.5 sm:w-auto sm:pl-0")}>{actions}</div>}
     </div>
   );
 }

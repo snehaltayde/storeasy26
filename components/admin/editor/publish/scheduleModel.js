@@ -8,8 +8,10 @@ export const MAX_AHEAD_MS = 365 * 24 * 60 * 60_000;
 
 export const SCHEDULE_WORDS = Object.freeze({
   publishLater: "Publish later",
+  when: "When it goes live",
   pickTime: "Date and time (your time)",
   schedule: "Schedule",
+  back: "Back",
   scheduling: "Scheduling…",
   cancelSchedule: "Cancel schedule",
   cancelling: "Cancelling…",

@@ -7,6 +7,7 @@ import { cn } from "@/components/ui/utils";
 import UndoNotice from "./UndoNotice";
 import SchedulePicker from "./SchedulePicker";
 import { SCHEDULE_WORDS } from "./scheduleModel";
+import { Clock } from "lucide-react";
 import { WORDS, LEVEL_WORDS, actionLabel, allLoaded, createPublishFlow, openingActionLabel, openingBlocks, openingWarns } from "./publishModel";
 
 // P3-PUBLISHUI (PUB-02, PUB-03, PUB-05, PUB-09): the Publish button and the
@@ -227,15 +228,11 @@ function LaterOrPublish({ footer, state: s, call, h }) {
       />
     );
   }
-  return (
-    <>
-      {footer}
-      <div className="flex justify-end">
-        <Button size="sm" variant="ghost" disabled={s.busy || !allLoaded(s.lists, s.order)} onClick={() => setLater(true)} data-publish-later="">
-          {SCHEDULE_WORDS.publishLater}
-        </Button>
-      </div>
-    </>
+  // Publish later sits in the footer row, between Cancel and Publish
+  return footer(
+    <Button disabled={s.busy || !allLoaded(s.lists, s.order)} onClick={() => setLater(true)} icon={<Clock aria-hidden />} data-publish-later="">
+      {SCHEDULE_WORDS.publishLater}
+    </Button>,
   );
 }
 
@@ -257,7 +254,7 @@ export function PublishPanelView({ state, canConfirm = false, access = null, mod
         {staff ? (
           <p className="max-w-xs text-[13px] text-muted-foreground" data-publish-reason="">
             {access.reason || WORDS.staffReason}
-            {access.askAdmin && <span className="block" data-ask-admin="">{SCHEDULE_WORDS.askAdmin}</span>}
+            {access.askAdmin && <span className="mt-0.5 block font-medium text-foreground" data-ask-admin="">{SCHEDULE_WORDS.askAdmin}</span>}
           </p>
         ) : (
           <Button variant="primary" disabled={disabled} onClick={h.open}>
@@ -268,11 +265,12 @@ export function PublishPanelView({ state, canConfirm = false, access = null, mod
     );
   }
 
-  const footer = (confirmLabel) => (
-    <div className="flex justify-end gap-2 pt-2">
-      <Button onClick={h.close} disabled={s.busy}>
+  const footer = (confirmLabel, extra = null) => (
+    <div className="flex flex-wrap justify-end gap-2 pt-2">
+      <Button variant={extra ? "ghost" : "secondary"} onClick={h.close} disabled={s.busy}>
         {WORDS.cancel}
       </Button>
+      {extra}
       <Button variant="primary" disabled={!canConfirm} busy={s.busy} onClick={h.confirm}>
         {s.busy ? WORDS.publishing : confirmLabel}
       </Button>
@@ -291,7 +289,7 @@ export function PublishPanelView({ state, canConfirm = false, access = null, mod
         <>
           <p className="text-sm font-semibold text-foreground">{WORDS.reviewTitle}</p>
           <Lists state={s} canKeep onKeepLive={h.keepLive} />
-          {canLater ? <LaterOrPublish footer={footer(trigger)} state={s} call={call} h={h} /> : footer(trigger)}
+          {canLater ? <LaterOrPublish footer={(extra) => footer(trigger, extra)} state={s} call={call} h={h} /> : footer(trigger)}
         </>
       );
       break;

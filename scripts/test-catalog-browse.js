@@ -420,7 +420,7 @@ await t("rendered: the Products tab: a marked search box, the content filters wi
   ok(/<button type="button" data-read-control="true"[^>]*title="Founder&#x27;s one"/.test(s), "the row name is a marked button:");
   ok(s.includes("Shopify: Fixture product 01"), "Shopify's name under it");
   ok(s.includes("₹100") && s.includes("₹250"), `a price range: ${s.match(/money-cell[^<]*<|₹[\d,]+/g)}`);
-  ok(s.includes(">Published<") && s.includes(">Draft changes<") && s.includes("Sold out"), "badges and stock");
+  ok(s.includes(">Live<") && s.includes(">Changes not published<") && s.includes("Sold out"), "badges and stock");
   ok(s.includes("1–2 of 55"), "the footer");
   ok(!/<button(?![^>]*data-read-control)(?![^>]*disabled)[^>]*>/.test(s), `every enabled button is a marked read: ${(s.match(/<button(?![^>]*data-read-control)(?![^>]*disabled)[^>]*>/g) || []).join(" ")}`);
   ok(firstPage && firstPage.items.length === 0, "(the fixture's catalog was emptied above)");
