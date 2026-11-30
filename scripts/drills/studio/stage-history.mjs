@@ -19,7 +19,7 @@ const shopperHome = async (drill) => {
 };
 
 stage("history", async (drill) => {
-  const page = await openStudio(drill, "owner", "/admin/studio?doc=doc_home&tab=history");
+  const page = await openStudio(drill, "owner", "/admin/studio?doc=doc_home&tab=history", { ready: "[data-history]" });
   await upToDate(page);
   drill.check((await page.locator('[data-studio-panel="history"]').count()) === 1, "?tab=history opens the rail's History tab");
   await ready(page, "doc_home");
@@ -67,7 +67,7 @@ stage("history", async (drill) => {
   await page.context().close();
 
   // support: the list and Compare, no Restore in the page
-  const support = await openStudio(drill, "support", "/admin/studio?doc=doc_home&tab=history");
+  const support = await openStudio(drill, "support", "/admin/studio?doc=doc_home&tab=history", { ready: "[data-history]" });
   await ready(support, "doc_home");
   await support.locator('[data-history-row="version"] button').first().click();
   await support.locator("[data-history-detail] [data-history-compare]").waitFor();

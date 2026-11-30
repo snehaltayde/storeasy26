@@ -50,12 +50,17 @@ stage("inplace", async (drill) => {
   await page.waitForFunction(() => document.querySelector("[data-studio-pub] [data-state-chip]")?.getAttribute("data-state-chip") === "never");
   drill.check((await page.locator("[data-studio-pub] [data-scheduled-notice]").count()) === 0, "cancelled: the notice is gone");
 
-  // Undo last publish of the home page, in place
+  // Undo last publish of the home page, in place. Undo is never offered for a
+  // singleton's first publish (nothing earlier to go back to), so the home
+  // page's later edits are published first: that is the publish to undo
+  const home = (await docsApi(page, { getDocument: "doc_home" })).body?.document;
+  if (home && home.draftHash !== home.publishedHash) {
+    const pub = await docsApi(page, { publish: { id: "doc_home", draftHash: home.draftHash }, revision: home.revision });
+    drill.check(pub.status === 200, "the home page's later edits are published (a second publish to undo)", pub.status);
+  }
   await open(page, "/admin/studio?doc=doc_home");
   await upToDate(page);
-  // earlier stages leave edits on the home page after its publish, so it reads
-  // Live or Changes not published; Undo needs only that it was published
-  await page.waitForFunction(() => ["live", "changes"].includes(document.querySelector("[data-studio-pub] [data-state-chip]")?.getAttribute("data-state-chip")));
+  await page.waitForFunction(() => document.querySelector("[data-studio-pub] [data-state-chip]")?.getAttribute("data-state-chip") === "live");
   await page.locator("[data-studio-pub-menu]").click();
   const items = page.locator("[data-studio-pub-items]");
   await items.locator("[data-undo] button", { hasText: "Undo last publish" }).click();
