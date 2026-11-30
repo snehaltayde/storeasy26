@@ -55,6 +55,7 @@ let fail = 0;
 async function t(name, fn) {
   Sch.scheduleHooks.afterClaim = null;
   Sch.scheduleHooks.afterPublish = null;
+  Sch.scheduleHooks.publish = null;
   try {
     await fn();
     pass++;
@@ -64,7 +65,8 @@ async function t(name, fn) {
     console.error(`✗ ${name}\n   ${e?.stack?.split("\n").slice(0, 4).join("\n   ") || e}`);
   } finally {
     Sch.scheduleHooks.afterClaim = null;
-  Sch.scheduleHooks.afterPublish = null;
+    Sch.scheduleHooks.afterPublish = null;
+    Sch.scheduleHooks.publish = null;
   }
 }
 const canon = (v) => R.stableStringify(v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -424,6 +426,32 @@ await t("a crash after the publish: after the lease the set settles published wi
   // cancel and a new schedule work again
   await save(p.id, page(p.slug, "Again", "Again."));
   eq((await schedule([p.id])).status, 200, "a new schedule is allowed:");
+});
+
+await t("a publish that commits and then answers 503 PUBLISH_UNKNOWN stays running; after the lease it settles published, never stale, and never publishes twice", async () => {
+  const p = await changedPage();
+  const setId = (await schedule([p.id])).body.schedule.setId;
+  await due(setId);
+  Sch.scheduleHooks.publish = async (args, real) => {
+    await real(args);
+    throw new Docs.DocumentError(503, "PUBLISH_UNKNOWN", "We couldn't tell whether it went live.");
+  };
+  let threw = null;
+  await run(setId).catch((e) => (threw = e));
+  Sch.scheduleHooks.publish = null;
+  eq(threw?.code, "PUBLISH_UNKNOWN", "the queue sees the 5xx:");
+  const [row] = await rowsOf(setId);
+  ok(row.status === "running" && row.claimed_at, "left running with its claim");
+  eq(await liveText(p.slug), ["Scheduled words."], "it went live:");
+  const inLease = await run(setId);
+  eq([inLease.status, inLease.requeue], ["running", true], "a retry inside the lease waits:");
+  const r = await inT(() => Sch.runSchedule(setId, { nowMs: Date.parse(row.claimed_at) + 121_000 }));
+  eq(r.status, "published", `settled published: ${JSON.stringify(r)}`);
+  eq((await rowsOf(setId)).map((x) => x.status), ["published"], "row (never stale):");
+  eq((await sql("SELECT COUNT(*) AS c FROM publish_log WHERE document_id = ? AND action = 'scheduled'", [p.id]))[0].c, 1, "published once:");
+  const again = await inT(() => Sch.runSchedule(setId, { nowMs: Date.parse(row.claimed_at) + 240_000 }));
+  eq(again.status, "published", "a later replay changes nothing:");
+  eq((await sql("SELECT COUNT(*) AS c FROM publish_log WHERE document_id = ? AND action = 'scheduled'", [p.id]))[0].c, 1, "still once:");
 });
 
 await t("taken offline after scheduling: the run is stale (nothing goes live again), in founder words", async () => {
