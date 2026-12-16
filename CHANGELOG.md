@@ -4,6 +4,10 @@ Format (as WooCommerce does): newest version first. Each line starts with one ta
 Add (new feature), Fix (bug fix), Tweak (change to existing behaviour), Update (pricing, content, dependencies), Dev (developer or ops change), Security.
 Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tweaks alone are a PATCH bump.
 
+= 1.2.2 - 2026-12-16 =
+
+* Dev - Feature Atlas, part 1: every platform (operator) console feature traced end to end in docs/atlas/platform.md (who can use it, what it does, backend, effect on store admin and storefront, tests, gaps), with a ranked list of enterprise gaps and possible defects. docs/atlas/coverage.mjs checks no platform page or route is missed.
+
 = 1.2.1 - 2026-11-30 =
 
 * Security - Removed the old single-store (BeastLife-era) Shopify admin token, Razorpay keys and console password from Storeasy's production settings. No store used them (each store uses only its own keys), and the site address now points at storeasy.in.
