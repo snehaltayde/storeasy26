@@ -4,6 +4,11 @@ Format (as WooCommerce does): newest version first. Each line starts with one ta
 Add (new feature), Fix (bug fix), Tweak (change to existing behaviour), Update (pricing, content, dependencies), Dev (developer or ops change), Security.
 Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tweaks alone are a PATCH bump.
 
+= 1.2.3 - 2026-12-16 =
+
+* Security - A shopper's sign-in code can no longer be read by the store's team. The email's subject now says "Your <store> sign-in code" without the code, the stored copy of the email loses the code as soon as it is sent (or once the code expires, if it never went out), and the Integrations page, the store export and every other read mask any code an older message still holds.
+* Fix - An order that failed to reach Shopify five times can be pushed again. A team member's Push to Shopify (or an operator's single-order push) now starts a fresh set of attempts, recorded in the audit log; automatic retries still stop after five, and the order page says so.
+
 = 1.2.2 - 2026-12-16 =
 
 * Dev - Feature Atlas, part 1: every platform (operator) console feature traced end to end in docs/atlas/platform.md (who can use it, what it does, backend, effect on store admin and storefront, tests, gaps), with a ranked list of enterprise gaps and possible defects. docs/atlas/coverage.mjs checks no platform page or route is missed.

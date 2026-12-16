@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { adminActor, ADMIN_COOKIE, PLATFORM_COOKIE, SUPPORT_COOKIE } from "@/lib/admin-auth";
 import { NoAccess } from "@/components/admin/settings/NoAccess";
 import { getOrder, canTransition, ORDER_STATUS } from "@/lib/orders";
-import { canPush } from "@/lib/shopify-push";
+import { canPush, pushRetriesStopped } from "@/lib/shopify-push";
 import { roleAllows } from "@/lib/platform/authz";
 import { getOrderProjection } from "@/lib/order-projection";
 import { codCheckChannel, codCheckWords } from "@/lib/checkout/cod-otp";
@@ -87,7 +87,9 @@ export default async function AdminOrderDetail({ params }) {
           <p className="font-medium text-destructive">This order didn&apos;t reach Shopify</p>
           <p className="mt-1 break-words text-foreground">{order.sync_error}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {order.sync_attempts} attempt{order.sync_attempts === 1 ? "" : "s"} so far.{can.push ? " Fix the cause in Shopify, then use Push to Shopify." : " An owner or admin can push it again once the cause is fixed."}
+            {pushRetriesStopped(order)
+              ? `${order.sync_attempts} attempts, so automatic retries stopped.${can.push ? " Fix the cause in Shopify, then use Push to Shopify: it starts a fresh set of attempts." : " An owner or admin can push it again once the cause is fixed."}`
+              : `${order.sync_attempts} attempt${order.sync_attempts === 1 ? "" : "s"} so far.${can.push ? " Fix the cause in Shopify, then use Push to Shopify." : " An owner or admin can push it again once the cause is fixed."}`}
           </p>
         </div>
       )}

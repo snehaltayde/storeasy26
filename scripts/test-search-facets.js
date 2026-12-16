@@ -474,8 +474,8 @@ await t("a signed-in shopper and support see exactly what anonymous sees (props 
   const shopperToken = await A.run(async () => {
     await K.requestOtp("shopper@sf.test");
     await runDueJobs({ limit: 10 }).catch(() => {});
-    const row = await tdb.selectFrom("notifications").select(["subject"]).where("type", "=", "customer_otp").orderBy("created_at", "desc").executeTakeFirst();
-    return (await K.verifyOtp("shopper@sf.test", /(\d{6})/.exec(row.subject)[1])).token;
+    const { latestShopperCode } = await import("./support/shopper-code.js");
+    return (await K.verifyOtp("shopper@sf.test", await latestShopperCode("shopper@sf.test"))).token;
   });
   ok(await A.run(() => K.customerFromToken(shopperToken)), "the shopper session is real");
   const sp = { q: "thing", type: ["Tee", "Hoodie"], o: "size:M", sort: "price-asc" };

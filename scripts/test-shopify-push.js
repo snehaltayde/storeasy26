@@ -276,6 +276,74 @@ await t("forced permanent failure dead-letters with EXACTLY ONE alert, zero loss
   eq(alerts.slice(before).filter((a) => a.subject.includes(id)).length, 1, "no repeat alerts");
 });
 
+// --- 1.2.3: a manual push revives a dead-lettered order --------------------
+const same = (got, want, label = "") => eq(JSON.stringify(got), JSON.stringify(want), label);
+async function deadOrder() {
+  const id = await seedOrder();
+  const dead = mockShopify({ failures: Infinity });
+  for (let i = 0; i < 3; i++) {
+    await P.pushOrderToShopify(id, { gql: dead });
+    await clearBackoff();
+  }
+  const row = await orderRow(id);
+  same([row.status, row.sync_attempts], ["sync_failed", 3], "dead-lettered first:");
+  return id;
+}
+
+await t("a dead order is refused by the automatic path: the queue's push and the sweep never reset its attempts", async () => {
+  const id = await deadOrder();
+  const gql = mockShopify();
+  const r = await P.pushOrderToShopify(id, { gql });
+  same([r.ok, r.dead, r.attempts, r.revived], [false, true, 3, undefined], "automatic push:");
+  const sweep = await P.runSyncSweep({ gql });
+  ok(sweep.dead.some((d) => d.orderId === id), "the sweep reports it dead");
+  ok(!sweep.pushed.some((p) => p.orderId === id), "the sweep does not push it");
+  eq(gql.calls.length, 0, "no Shopify call:");
+  eq((await orderRow(id)).sync_attempts, 3, "attempts untouched:");
+  ok(P.pushRetriesStopped(await O.getOrder(id)), "the page reads it as stopped");
+});
+
+await t("a manual push revives a dead order and succeeds when Shopify does: one create, attempts start again at 1", async () => {
+  const id = await deadOrder();
+  const gql = mockShopify();
+  const r = await P.pushOrderToShopify(id, { gql, manual: true });
+  same([r.ok, r.revived, r.previousAttempts, r.attempt], [true, true, 3, 1], `manual push: ${JSON.stringify(r)}`);
+  eq(gql.calls.filter((c) => c.op === "create").length, 1, "one draft created:");
+  const row = await orderRow(id);
+  same([row.status, row.sync_attempts, row.shopify_order_id], ["synced", 1, "gid://shopify/Order/424242"], "synced:");
+  ok(!P.pushRetriesStopped(await O.getOrder(id)), "no longer stopped");
+});
+
+await t("a manual push that fails again counts from 1, and is not dead", async () => {
+  const id = await deadOrder();
+  const r = await P.pushOrderToShopify(id, { gql: mockShopify({ failures: Infinity }), manual: true });
+  same([r.ok, r.revived, r.previousAttempts, r.attempt, r.dead], [false, true, 3, 1, false], `failed again: ${JSON.stringify(r)}`);
+  const row = await orderRow(id);
+  same([row.status, row.sync_attempts], ["sync_failed", 1], "one attempt on the fresh set:");
+  // the automatic path now retries it again, up to the budget
+  await clearBackoff();
+  const s = await P.runSyncSweep({ gql: mockShopify() });
+  ok(s.pushed.find((p) => p.orderId === id)?.ok, "the sweep picks it up again");
+  eq((await orderRow(id)).sync_attempts, 2, "attempt 2:");
+});
+
+await t("a concurrent manual double-click on a dead order creates ONE Shopify order", async () => {
+  const id = await deadOrder();
+  const inner = mockShopify();
+  let creates = 0;
+  const slow = async (q, v) => {
+    await new Promise((r) => setTimeout(r, 15));
+    if (q.includes("draftOrderCreate")) creates++;
+    return inner(q, v);
+  };
+  const [a, b] = await Promise.all([P.pushOrderToShopify(id, { gql: slow, manual: true }), P.pushOrderToShopify(id, { gql: slow, manual: true })]);
+  eq(creates, 1, `one draft created (${JSON.stringify([a, b])}):`);
+  same([a, b].filter((r) => r.ok).length, 1, "one push succeeds:");
+  ok([a, b].some((r) => r.inFlight || r.skipped), "the other is told a push is running");
+  const row = await orderRow(id);
+  same([row.status, row.sync_attempts], ["synced", 1], "synced once:");
+});
+
 await t("reconciliation mismatch: flagged loudly, NOT synced, Shopify id recorded", async () => {
   const id = await seedOrder();
   const before = alerts.length;

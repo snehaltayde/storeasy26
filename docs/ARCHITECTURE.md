@@ -183,6 +183,7 @@ All background work is the durable `jobs` table (control plane), run by `runDueJ
 | `generate` | First run | Starter home and design drafts (`lib/first-run/generate.js`) |
 | `provision_store` | Self-serve signup | Provisions Turso DB, tenant row, starter domain & admin user |
 | `cod_otp_redact` | COD OTP cleanup | Redacts expired/sent OTP codes from tenant notifications |
+| `customer_otp_redact` | Shopper sign-in code cleanup (1.2.3) | Redacts sent/expired sign-in codes from tenant notifications |
 | `onboarding_sweep` | Periodic sweep | Refreshes tenant onboarding progress snapshots |
 | `plugin_sweep` | Periodic sweep | Reviews/WhatsApp reminders/subscriptions/Shiprocket periodic sweeps |
 | `courier_refetch` | Shiprocket webhook | Polls Shiprocket tracking timeline for updated AWBs |

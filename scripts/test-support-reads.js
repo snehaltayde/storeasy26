@@ -855,6 +855,35 @@ await t("S2 pages: every settings tab, Integrations and Billing show support and
   for (const role of LEAST) ok(/^Your role \(\w+\) can't open settings, integrations or billing; ask an owner or admin/.test(NO_ACCESS_WORDS.body(role)) && NO_ACCESS_WORDS.body(role).includes(`(${role})`), `${role}'s refusal sentence`);
 });
 
+// 1.2.3: a shopper's sign-in code never reaches the store's team. Admin is the
+// least-trusted role that opens Integrations (settings.read); staff and support
+// get the no-access page. A legacy row (the old subject held the code), a
+// queued code and a sent code are all in store A.
+await t("sign-in codes: Integrations shows admin no code (legacy, queued or sent), and staff and support read nothing of it", async () => {
+  const LEGACY = "739164";
+  const K = await import("../lib/customers.js");
+  await a.run(async () => {
+    const { db: tdb } = await import("../lib/db.js");
+    await tdb.insertInto("notifications").values({ id: "ntf_suplegacyotp00001", type: "customer_otp", recipient: "legacy@shopper.test", subject: `Your sign-in code: ${LEGACY}`, body: `Your sign-in code is ${LEGACY}.`, status: "sent", error: null, provider_id: "mock", consent_class: "transactional", consent_ref: null, idempotency_key: null, created_at: new Date().toISOString(), sent_at: new Date().toISOString() }).execute();
+    await K.requestOtp("fresh@shopper.test");
+  });
+  const live = await a.run(async () => {
+    const { db: tdb } = await import("../lib/db.js");
+    const r = await tdb.selectFrom("notifications").select("body").where("recipient", "=", "fresh@shopper.test").executeTakeFirst();
+    return /code is (\d{6})/.exec(r?.body || "")?.[1] || null;
+  });
+  ok(roleAllows("admin", "settings.read") && !roleAllows("staff", "settings.read") && !roleAllows("support", "settings.read"), "admin is the least-trusted role with Integrations");
+  ok(live, "the queued code is in its row's body, waiting for delivery");
+  const codes = [LEGACY, live];
+  for (const role of ["owner", "admin", "staff", "support"]) {
+    const run = await pages.run(pageRel("integrations"), { cookies: cookies[role] });
+    ok(!run.error, `${role} integrations: ${run.error?.message}`);
+    const seen = JSON.stringify(run.props) + run.text;
+    for (const c of codes) ok(!seen.includes(c), `${role} reads no sign-in code (${c === LEGACY ? "legacy" : "live"})`);
+    if (role === "admin" || role === "owner") ok(seen.includes("Your sign-in code: ••••••"), `${role} sees the legacy row, masked`);
+  }
+});
+
 await t("onboarding (Phase 1 line 1): support reads the Welcome page with its own email only; an operator's support session gets no account", async () => {
   const welcome = (run) => run.props.find((p) => p.component.endsWith("onboarding/Welcome") || p.component.includes("Welcome"))?.props;
   const s = welcome(pageRuns.onboarding);

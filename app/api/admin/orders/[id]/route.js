@@ -29,7 +29,8 @@ export const GET = tenantHandler(async (request, { params }) => {
 
 // POST {action?: "push" | "reconcile" | "cancel"}
 //   push      — retry the Shopify push (state-machine-guarded; refusals come
-//               back 200 with their reason — the console explains them)
+//               back 200 with their reason — the console explains them). A
+//               dead-lettered order gets a fresh set of attempts (manual push).
 //   reconcile — authoritative refetch of refunds/fulfillment from Shopify
 //   cancel    — cancel on both sides (S51): Shopify orderCancel (restock, no
 //               refund, no email) then our row → cancelled. Captured payments
@@ -64,9 +65,11 @@ export const POST = tenantHandler(async (request, { params }) => {
       await audit({ actor: auth.actor, action: "orders.reconcile", resource: `order:${id}`, diff: { ok: result.ok, skipped: result.skipped ?? null } });
       return NextResponse.json(result, { status: result.ok ? 200 : 409 });
     }
-    const result = await pushOrderToShopify(id);
-    slog("admin_order_push", { order_id: id, ok: result?.ok !== false });
-    await audit({ actor: auth.actor, action: "orders.push", resource: `order:${id}`, diff: { ok: result?.ok !== false } });
+    // a member's push is manual: an order whose automatic retries stopped gets
+    // a fresh set of attempts (1.2.3), and the audit row says so
+    const result = await pushOrderToShopify(id, { manual: true });
+    slog("admin_order_push", { order_id: id, ok: result?.ok !== false, revived: Boolean(result?.revived) });
+    await audit({ actor: auth.actor, action: "orders.push", resource: `order:${id}`, diff: { ok: result?.ok !== false, ...(result?.revived ? { revived: true, previousAttempts: result.previousAttempts } : {}) } });
     return NextResponse.json(result);
   } catch (e) {
     // a database failure answers through infraResponse; anything else (most

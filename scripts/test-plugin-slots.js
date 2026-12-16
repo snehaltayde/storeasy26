@@ -482,8 +482,8 @@ await t("order slot: a fixture block's resolver gets only id/status/fulfillment_
     // a signed-in customer through the real OTP flow (it claims the order by email)
     await a.run(() => K.requestOtp(C.email));
     await runDueJobs({ limit: 10 }).catch(() => {});
-    const subject = (await a.run(() => db.selectFrom("notifications").select("subject").where("type", "=", "customer_otp").orderBy("created_at", "desc").executeTakeFirst())).subject;
-    const session = await a.run(() => K.verifyOtp(C.email, /(\d{6})/.exec(subject)[1]));
+    const { latestShopperCode } = await import("./support/shopper-code.js");
+    const session = await a.run(async () => K.verifyOtp(C.email, await latestShopperCode(C.email)));
     const props = (orderId, t) => ({ params: Promise.resolve({ orderId }), searchParams: Promise.resolve({ t }) });
     const pages = {
       guest: () => html(React.createElement(Guest, props(ORDER, token))),

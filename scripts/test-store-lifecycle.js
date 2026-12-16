@@ -344,7 +344,8 @@ await t("rotate: an old order link fails and a new one works; the merchant's key
   ok(await withTenant(tenantBefore, () => O.verifyOrderStatusToken("ord_lifecycle", oldToken)), "old link works before");
   // a signed-in shopper, and a sign-in code sent but not yet used (lib/customers.js signs both with this key)
   const inBefore = (fn) => withTenant(tenantBefore, fn);
-  const latestCode = async () => /(\d{6})/.exec((await inBefore(() => tdb.selectFrom("notifications").select(["subject"]).where("type", "=", "customer_otp").orderBy("created_at", "desc").executeTakeFirst())).subject)[1];
+  const { latestShopperCode } = await import("./support/shopper-code.js");
+  const latestCode = () => inBefore(() => latestShopperCode("shopper@lifecycle.test"));
   await inBefore(() => K.requestOtp("shopper@lifecycle.test"));
   const session = (await inBefore(async () => K.verifyOtp("shopper@lifecycle.test", await latestCode()))).token;
   ok(await inBefore(() => K.customerFromToken(session)), "the shopper session works before");

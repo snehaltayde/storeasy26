@@ -285,6 +285,29 @@ await t("admin: a push with no Shopify connection is a plain refusal (never a 5x
   ok((await listAudit({ tenantId: a.id, limit: 200 })).some((x) => x.action === "orders.push" && x.resource === `order:${COD_ID}`), "audited:");
 });
 
+await t("a dead-lettered order (1.2.3): support's push is 403 and changes nothing; an admin's push revives it, audited with revived and the previous count", async () => {
+  const DEAD = "ORD-DEADLETTER01";
+  const at = new Date(BASE - 86_400_000).toISOString();
+  await inA(() => db.insertInto("orders").values({ id: DEAD, idempotency_key: "ordc-dead", status: "sync_failed", payment_method: "razorpay", payment_status: "paid", total: 500, subtotal: 500, discount_total: 0, currency: "INR", email: "dead@example.test", phone: "9000099999", name: "Dead Letter", address_line1: "1 Main Road", sync_attempts: 5, sync_error: "Access denied for draftOrderCreate", created_at: at, updated_at: at }).execute());
+  try {
+    for (const caller of ["support", "staff"]) eq((await call(caller, "orders/[id]", "POST", { params: { id: DEAD }, body: { action: "push" } })).status, 403, `${caller} push:`);
+    eq((await inA(() => db.selectFrom("orders").select("sync_attempts").where("id", "=", DEAD).executeTakeFirst())).sync_attempts, 5, "support changed nothing:");
+    const r = await call("admin", "orders/[id]", "POST", { params: { id: DEAD }, body: { action: "push" } });
+    ok(r.status < 500, `status ${r.status}: ${r.text.slice(0, 200)}`);
+    eq([r.body?.revived, r.body?.previousAttempts, r.body?.dead ?? false], [true, 5, false], `revived, not refused as dead: ${r.text.slice(0, 200)}`);
+    // no Shopify connection here, so the fresh attempt fails: it counts from 1
+    eq((await inA(() => db.selectFrom("orders").select(["status", "sync_attempts"]).where("id", "=", DEAD).executeTakeFirst())), { status: "sync_failed", sync_attempts: 1 }, "a fresh set of attempts:");
+    const row = (await listAudit({ tenantId: a.id, limit: 200 })).find((x) => x.action === "orders.push" && x.resource === `order:${DEAD}`);
+    ok(row, "audited");
+    const diff = typeof row.diff === "string" ? JSON.parse(row.diff) : row.diff;
+    eq([diff?.revived, diff?.previousAttempts], [true, 5], `audit diff: ${JSON.stringify(row.diff)}`);
+    ok(/fresh set of attempts/.test(view.pushAnswer(r.body, r.status).text), `the answer says it started again: ${view.pushAnswer(r.body, r.status).text}`);
+  } finally {
+    await inA(() => db.deleteFrom("order_events").where("order_id", "=", DEAD).execute());
+    await inA(() => db.deleteFrom("orders").where("id", "=", DEAD).execute());
+  }
+});
+
 await t("owner: cancelling a cash-on-delivery order works and reads in plain words", async () => {
   const id = ids[8]; // cod_pending
   const r = await call("owner", "orders/[id]", "POST", { params: { id }, body: { action: "cancel", reason: "Customer asked" } });
@@ -594,6 +617,8 @@ await t("every push, reconcile and cancel answer reads in plain words, with no c
     view.pushAnswer({ ok: false, dead: true, attempts: 8 }),
     view.pushAnswer({ ok: false, failed: "x", dead: false }),
     view.pushAnswer({ ok: false, mismatch: true }),
+    view.pushAnswer({ ok: true, revived: true, previousAttempts: 5 }),
+    view.pushAnswer({ ok: false, failed: "x", dead: false, revived: true, previousAttempts: 5 }),
     view.pushAnswer({ error: "We couldn't find that order." }, 404),
     view.pushAnswer({}, 403),
     view.reconcileAnswer({ ok: true }),

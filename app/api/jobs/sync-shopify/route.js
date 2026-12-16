@@ -6,6 +6,7 @@ import { forEachActiveTenant, runAsTenant } from "@/lib/platform/ops";
 import { tenantHandler } from "@/lib/tenant-request";
 import { platformConfigured } from "@/lib/platform/control";
 import { currentTenant } from "@/lib/tenant-context";
+import { audit } from "@/lib/platform/audit";
 
 // Shopify sync janitor. GET = sweep (Vercel cron daily; the webhook also
 // piggybacks a small sweep on every payment, so retries don't wait a day).
@@ -13,7 +14,7 @@ import { currentTenant } from "@/lib/tenant-context";
 // never blocks another's retries; without a control plane it degrades to the
 // single env-tenant sweep (pre-platform behavior).
 // POST {orderId, tenant?} = push one order now (ops tool; tenant overrides
-// the Host-resolved context for operator use).
+// the Host-resolved context for operator use). Manual: revives a dead letter.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -52,7 +53,13 @@ export const POST = tenantHandler(
       return NextResponse.json({ error: "tenant required on this host", code: "TENANT_REQUIRED" }, { status: 400 });
     }
     try {
-      const result = await runAsTenant(body.tenant || null, () => pushOrderToShopify(body.orderId));
+      // an operator's single-order push is manual: a dead-lettered order gets a
+      // fresh set of attempts (1.2.3), audited; the GET sweep never revives
+      const result = await runAsTenant(body.tenant || null, async () => {
+        const r = await pushOrderToShopify(body.orderId, { manual: true });
+        if (r?.revived) await audit({ actor: { kind: "system", id: "ops:sync-shopify" }, action: "orders.push", resource: `order:${body.orderId}`, diff: { ok: r.ok !== false, revived: true, previousAttempts: r.previousAttempts } });
+        return r;
+      });
       return NextResponse.json(result);
     } catch (e) {
       return NextResponse.json({ ok: false, error: String(e?.message || e) }, { status: 500 });

@@ -348,8 +348,9 @@ export function summaryLine(s) {
   return `✓ roles store on ${s.store.url}: ${roles}, 1 operator, shopper with order ${s.shopper.orderId} (₹${total}, COD), ${s.catalog.products} products, sync complete. Store is closed (nothing published). Logins: ${ROLES_DATA_DIR_NAME}/${ROLES_SEED_FILE}`;
 }
 
-// The shopper's latest sign-in code, read from the store's notifications
-// (the OTP mail is queued there; nothing is sent locally). Read only.
+// The shopper's latest sign-in code, read from the body of the store's queued
+// notification (nothing is sent locally; a sent row has lost its code, and
+// the subject never holds it). Read only.
 //   → { code, at } or null
 export async function latestShopperCode({ tenantUrl, email = ROLES_LOGINS.shopper.email } = {}) {
   const url = assertSeedDbUrl("The store database URL", tenantUrl);
@@ -357,11 +358,11 @@ export async function latestShopperCode({ tenantUrl, email = ROLES_LOGINS.shoppe
   const c = createClient({ url });
   try {
     const r = await c.execute({
-      sql: "SELECT subject, created_at FROM notifications WHERE type = 'customer_otp' AND lower(recipient) = lower(?) ORDER BY created_at DESC LIMIT 1",
+      sql: "SELECT body, created_at FROM notifications WHERE type = 'customer_otp' AND lower(recipient) = lower(?) ORDER BY created_at DESC LIMIT 1",
       args: [email],
     });
     const row = r.rows[0];
-    const code = row ? String(row.subject || "").match(/\b(\d{6})\b/)?.[1] : null;
+    const code = row ? String(row.body || "").match(/code is (\d{6})\b/)?.[1] : null;
     return code ? { code, at: row.created_at } : null;
   } finally {
     c.close();

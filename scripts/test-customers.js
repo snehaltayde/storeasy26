@@ -95,11 +95,11 @@ const throws = async (fn, re, label = "") => {
   throw new Error(`${label} expected a throw`);
 };
 
-// read the plaintext code from the queued OTP notification (dev mock)
-async function latestCode(run) {
+// the plaintext code as the shopper's mail got it (the stored copy loses it once sent)
+const { latestShopperCode } = await import("./support/shopper-code.js");
+async function latestCode(run, email = EMAIL) {
   await runDueJobs({ limit: 10 }).catch(() => {});
-  const row = await run(() => db.selectFrom("notifications").select(["subject"]).where("type", "=", "customer_otp").orderBy("created_at", "desc").executeTakeFirst());
-  return /(\d{6})/.exec(row.subject)[1];
+  return run(() => latestShopperCode(email));
 }
 
 console.log("— OTP lifecycle (BE30)");
@@ -210,6 +210,76 @@ await t("privacy redaction removes the account, its sessions and codes", async (
   eq(r.accounts, 1, "account scrubbed:");
   eq(await inA(() => K.customerFromToken(tokenA)), null, "session dead with it:");
   eq(Number((await inA(() => db.selectFrom("customer_otps").select(({ fn }) => fn.countAll().as("n")).executeTakeFirst())).n), 0, "codes purged:");
+});
+
+console.log("— sign-in codes stay out of the store team's reads (1.2.3)");
+
+const N = await import("../lib/notifications.js");
+const { testMockOutbox } = await import("../lib/mail.js");
+const { HANDLERS } = await import("../lib/platform/worker.js");
+const { buildTenantExport } = await import("../lib/platform/export.js");
+const SIX = /\d{6}/;
+const otpRow = (email) => inA(() => db.selectFrom("notifications").selectAll().where("type", "=", "customer_otp").where("recipient", "=", email).orderBy("created_at", "desc").executeTakeFirst());
+
+await t("the code mail's subject names the store, never the code; after the send the stored row holds no code, and the code still reached the mail provider and signs in", async () => {
+  const email = "code@shopper.test";
+  await inA(() => K.requestOtp(email));
+  const queued = await otpRow(email);
+  eq(queued.status, "queued", "queued first:");
+  ok(!SIX.test(queued.subject), `subject holds no code: ${queued.subject}`);
+  eq(queued.subject, "Your ca sign-in code", "subject:");
+  const code = /code is (\d{6})/.exec(queued.body)?.[1];
+  ok(code, "the queued body carries the code for delivery");
+  const outboxBefore = testMockOutbox().length;
+  await runDueJobs({ limit: 10 });
+  const sent = await otpRow(email);
+  eq(sent.status, "sent", "sent:");
+  ok(!SIX.test(sent.subject) && !SIX.test(sent.body), `no code at rest after the send: ${sent.subject} / ${sent.body}`);
+  eq(sent.body, "Your sign-in code (removed after sending).", "redacted body:");
+  const mailed = testMockOutbox().slice(outboxBefore).find((m) => m.to === email);
+  ok(mailed && mailed.text.includes(code), "the provider got the code");
+  const r = await inA(() => K.verifyOtp(email, code));
+  eq(r.customer.email, email, "sign-in works end to end:");
+});
+
+await t("listNotifications never returns a code for customer_otp, a legacy row with the old subject included", async () => {
+  const at = new Date().toISOString();
+  await inA(() => db.insertInto("notifications").values({ id: "ntf_legacy_otp", type: "customer_otp", recipient: "old@shopper.test", subject: "Your sign-in code: 482913", body: "Your sign-in code is 482913. It expires in 10 minutes.", status: "failed", error: "x", provider_id: null, consent_class: "transactional", consent_ref: null, idempotency_key: null, created_at: at, sent_at: null }).execute());
+  const list = await inA(() => N.listNotifications({ limit: 100 }));
+  const otps = list.filter((n) => n.type === "customer_otp");
+  ok(otps.length >= 2, "the code rows are listed");
+  for (const n of otps) ok(!SIX.test(`${n.subject} ${n.error ?? ""}`) && !("body" in n), `no code in ${JSON.stringify(n)}`);
+  eq(otps.find((n) => n.id === "ntf_legacy_otp").subject, "Your sign-in code: ••••••", "legacy subject masked:");
+  ok(!JSON.stringify(otps).includes("482913"), "the legacy code is nowhere");
+});
+
+await t("a code that never went out is cleared once it expires, by the request path and the jobs-tick sweep; delivery then sends nothing", async () => {
+  const old = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+  await inA(() => db.updateTable("notifications").set({ created_at: old }).where("id", "=", "ntf_legacy_otp").execute());
+  // a fresh unsent code keeps its text for delivery
+  await inA(() => db.insertInto("notifications").values({ id: "ntf_fresh_otp", type: "customer_otp", recipient: "fresh@shopper.test", subject: "Your ca sign-in code", body: "Your sign-in code is 111222. It expires in 10 minutes.", status: "queued", error: null, provider_id: null, consent_class: "transactional", consent_ref: null, idempotency_key: null, created_at: new Date().toISOString(), sent_at: null }).execute());
+  ok(typeof HANDLERS.customer_otp_redact === "function", "a customer_otp_redact handler");
+  await inA(() => HANDLERS.customer_otp_redact({}));
+  const legacy = await inA(() => db.selectFrom("notifications").selectAll().where("id", "=", "ntf_legacy_otp").executeTakeFirst());
+  eq(legacy.body, "Your sign-in code (removed after sending).", "expired unsent body redacted:");
+  const fresh = await inA(() => db.selectFrom("notifications").select("body").where("id", "=", "ntf_fresh_otp").executeTakeFirst());
+  ok(fresh.body.includes("111222"), "a live unsent code is kept for its send");
+  const before = testMockOutbox().length;
+  const d = await inA(() => N.deliverNotification("ntf_legacy_otp"));
+  eq(d.skipped, "code expired", "nothing sent for an expired code:");
+  eq(testMockOutbox().length, before, "no mail:");
+  const jobs = await C.platformDb().execute("SELECT tenant_id FROM jobs WHERE type = 'customer_otp_redact'");
+  ok(jobs.rows.some((j) => j.tenant_id === "ca"), "requestOtp schedules the sweep for its store");
+  await inA(() => db.deleteFrom("notifications").where("id", "=", "ntf_fresh_otp").execute());
+});
+
+await t("the store export never carries a sign-in code", async () => {
+  await inA(() => db.updateTable("notifications").set({ subject: "Your sign-in code: 482913", body: "Your sign-in code is 482913." }).where("id", "=", "ntf_legacy_otp").execute());
+  const ex = await buildTenantExport("ca");
+  const rows = (ex.data?.notifications || ex.notifications || []).filter((n) => n.type === "customer_otp");
+  ok(rows.length >= 2, "the code rows are exported");
+  for (const n of rows) ok(!SIX.test(`${n.subject} ${n.body}`), `no code in the export: ${n.subject} / ${n.body}`);
+  ok(!JSON.stringify(rows).includes("482913"), "the legacy code is nowhere in the export");
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
