@@ -64,13 +64,14 @@ stage("addresses", async (drill) => {
   await link.click();
   await page.waitForURL(/\/account\?return=/);
 
-  // sign in with the emailed code (the notifications row holds it)
+  // sign in with the emailed code (the queued notification's body holds it)
   await page.locator('input[type="email"]').fill(EMAIL);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByText("6-digit code").waitFor();
   const code = await until(async () => {
-    const [[row]] = await rolesSql([{ sql: "SELECT subject FROM notifications WHERE type = 'customer_otp' AND recipient = ? ORDER BY created_at DESC LIMIT 1", args: [EMAIL] }]);
-    return row ? String(row.subject).match(/(\d{6})/)?.[1] : null;
+    // the queued row's body (the subject never holds the code; a sent row has lost it)
+    const [[row]] = await rolesSql([{ sql: "SELECT body FROM notifications WHERE type = 'customer_otp' AND recipient = ? ORDER BY created_at DESC LIMIT 1", args: [EMAIL] }]);
+    return row ? String(row.body).match(/code is (\d{6})/)?.[1] : null;
   }, "the sign-in code's notification");
   await page.locator('input[inputmode="numeric"]').fill(code);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
