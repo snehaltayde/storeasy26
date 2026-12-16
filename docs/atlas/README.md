@@ -7,7 +7,7 @@ The atlas lists every feature on every surface, traced from code: what it does, 
 | File | Surface | State |
 |---|---|---|
 | [platform.md](platform.md) | Operator console, platform APIs, jobs, marketing site | Written 2026-12-16 |
-| admin.md | Store owner's console | To come |
+| [admin.md](admin.md) | Store owner's console | Written 2026-12-16 (242 records, code-read) |
 | storefront.md | Shopper storefront, cart, checkout, account | To come |
 
 `node docs/atlas/coverage.mjs` prints any platform page or route that `platform.md` does not mention.

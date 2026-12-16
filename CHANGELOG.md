@@ -7,6 +7,8 @@ Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tw
 = 1.2.2 - 2026-12-16 =
 
 * Dev - Feature Atlas, part 1: every platform (operator) console feature traced end to end in docs/atlas/platform.md (who can use it, what it does, backend, effect on store admin and storefront, tests, gaps), with a ranked list of enterprise gaps and possible defects. docs/atlas/coverage.mjs checks no platform page or route is missed.
+* Dev - Feature Atlas, part 2: every store admin feature in docs/atlas/admin.md (242 records across content and design, catalog and selling, orders and customers, access and settings, apps and AI), with the permission matrix, the order state machine, every section kind, offer type, plugin and shopper notification. The coverage check now covers the admin too (104 pages and routes).
+* Dev - docs/atlas/UX-AUDIT-BRIEF.md: the brief for the UX gap study.
 
 = 1.2.1 - 2026-11-30 =
 

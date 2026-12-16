@@ -1,11 +1,17 @@
-// Dev tool (not a test suite): prints every platform page.js / route.js that
-// docs/atlas/platform.md does not mention. `node docs/atlas/coverage.mjs`
+// Dev tool (not a test suite): prints every page.js / route.js of a surface that
+// its atlas file does not mention. `node docs/atlas/coverage.mjs [platform|admin]`
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const AREAS = ["app/(console)/platform", "app/api/platform", "app/api/connect", "app/api/jobs", "app/api/health", "app/api/errors", "app/api/leads", "app/api/signup"];
+const SURFACES = {
+  platform: ["app/(console)/platform", "app/api/platform", "app/api/connect", "app/api/jobs", "app/api/health", "app/api/errors", "app/api/leads", "app/api/signup"],
+  admin: ["app/(console)/admin", "app/api/admin"],
+};
+const surface = process.argv[2] || "platform";
+const AREAS = SURFACES[surface];
+if (!AREAS) throw new Error(`unknown surface "${surface}"`);
 
 async function walk(dir, out = []) {
   for (const e of await readdir(join(ROOT, dir), { withFileTypes: true }).catch(() => [])) {
@@ -16,9 +22,9 @@ async function walk(dir, out = []) {
   return out;
 }
 
-const doc = await readFile(join(ROOT, "docs/atlas/platform.md"), "utf8");
+const doc = await readFile(join(ROOT, `docs/atlas/${surface}.md`), "utf8");
 const files = (await Promise.all(AREAS.map((a) => walk(a)))).flat().sort();
 const missing = files.filter((f) => !doc.includes(f));
-console.log(`${files.length} pages and routes; ${missing.length} not mentioned in docs/atlas/platform.md`);
+console.log(`${files.length} pages and routes; ${missing.length} not mentioned in docs/atlas/${surface}.md`);
 for (const f of missing) console.log(`  ${f}`);
 process.exit(missing.length ? 1 : 0);
