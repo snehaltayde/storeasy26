@@ -215,31 +215,65 @@ await t("privacy redaction removes the account, its sessions and codes", async (
 console.log("— sign-in codes stay out of the store team's reads (1.2.3)");
 
 const N = await import("../lib/notifications.js");
-const { testMockOutbox } = await import("../lib/mail.js");
+// a real mail provider, stubbed: the send path production takes (no dev mock)
+async function withProvider(fn) {
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  process.env.RESEND_API_KEY = "re_test_stub";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith("https://api.resend.com/")) {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: `re_${sent.length}` }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return realFetch(url, init);
+  };
+  try {
+    await fn(sent);
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env.RESEND_API_KEY = "";
+  }
+  return sent;
+}
 const { HANDLERS } = await import("../lib/platform/worker.js");
 const { buildTenantExport } = await import("../lib/platform/export.js");
 const SIX = /\d{6}/;
 const otpRow = (email) => inA(() => db.selectFrom("notifications").selectAll().where("type", "=", "customer_otp").where("recipient", "=", email).orderBy("created_at", "desc").executeTakeFirst());
 
-await t("the code mail's subject names the store, never the code; after the send the stored row holds no code, and the code still reached the mail provider and signs in", async () => {
+await t("the code mail's subject names the store, never the code; after a real send the stored row holds no code, and the code still reached the mail provider and signs in", async () => {
   const email = "code@shopper.test";
-  await inA(() => K.requestOtp(email));
-  const queued = await otpRow(email);
-  eq(queued.status, "queued", "queued first:");
-  ok(!SIX.test(queued.subject), `subject holds no code: ${queued.subject}`);
-  eq(queued.subject, "Your ca sign-in code", "subject:");
-  const code = /code is (\d{6})/.exec(queued.body)?.[1];
-  ok(code, "the queued body carries the code for delivery");
-  const outboxBefore = testMockOutbox().length;
-  await runDueJobs({ limit: 10 });
-  const sent = await otpRow(email);
-  eq(sent.status, "sent", "sent:");
-  ok(!SIX.test(sent.subject) && !SIX.test(sent.body), `no code at rest after the send: ${sent.subject} / ${sent.body}`);
-  eq(sent.body, "Your sign-in code (removed after sending).", "redacted body:");
-  const mailed = testMockOutbox().slice(outboxBefore).find((m) => m.to === email);
-  ok(mailed && mailed.text.includes(code), "the provider got the code");
+  let code;
+  const sent = await withProvider(async () => {
+    await inA(() => K.requestOtp(email));
+    const queued = await otpRow(email);
+    eq(queued.status, "queued", "queued first:");
+    ok(!SIX.test(queued.subject), `subject holds no code: ${queued.subject}`);
+    eq(queued.subject, "Your ca sign-in code", "subject:");
+    code = /code is (\d{6})/.exec(queued.body)?.[1];
+    ok(code, "the queued body carries the code for delivery");
+    await runDueJobs({ limit: 10 });
+  });
+  const row = await otpRow(email);
+  eq(`${row.status} ${row.provider_id}`, "sent re_1", "sent by the provider:");
+  ok(!SIX.test(row.subject) && !SIX.test(row.body), `no code at rest after the send: ${row.subject} / ${row.body}`);
+  eq(row.body, "Your sign-in code (removed after sending).", "redacted body:");
+  const mailed = sent.find((m) => m.to === email);
+  ok(mailed && mailed.text.includes(code) && !SIX.test(mailed.subject), "the provider got the code in the body only");
   const r = await inA(() => K.verifyOtp(email, code));
   eq(r.customer.email, email, "sign-in works end to end:");
+});
+
+await t("the dev mock (never in production) keeps the code for the local harness until it expires; a later request still clears real sends", async () => {
+  const email = "mock@shopper.test";
+  await inA(() => K.requestOtp(email));
+  await runDueJobs({ limit: 10 });
+  const row = await otpRow(email);
+  eq(row.provider_id, "mock", "dev mock:");
+  ok(/code is \d{6}/.test(row.body), "the mock row keeps its code locally");
+  await inA(() => N.redactShopperCodes());
+  ok(/code is \d{6}/.test((await otpRow(email)).body), "the sweep leaves a live mock row");
+  await inA(() => N.redactShopperCodes(Date.now() + 11 * 60 * 1000));
+  eq((await otpRow(email)).body, "Your sign-in code (removed after sending).", "cleared once expired:");
 });
 
 await t("listNotifications never returns a code for customer_otp, a legacy row with the old subject included", async () => {
@@ -264,10 +298,10 @@ await t("a code that never went out is cleared once it expires, by the request p
   eq(legacy.body, "Your sign-in code (removed after sending).", "expired unsent body redacted:");
   const fresh = await inA(() => db.selectFrom("notifications").select("body").where("id", "=", "ntf_fresh_otp").executeTakeFirst());
   ok(fresh.body.includes("111222"), "a live unsent code is kept for its send");
-  const before = testMockOutbox().length;
   const d = await inA(() => N.deliverNotification("ntf_legacy_otp"));
   eq(d.skipped, "code expired", "nothing sent for an expired code:");
-  eq(testMockOutbox().length, before, "no mail:");
+  const after = await inA(() => db.selectFrom("notifications").select(["status", "body"]).where("id", "=", "ntf_legacy_otp").executeTakeFirst());
+  eq(`${after.status} | ${after.body}`, "failed | Your sign-in code (removed after sending).", "recorded failed, no code:");
   const jobs = await C.platformDb().execute("SELECT tenant_id FROM jobs WHERE type = 'customer_otp_redact'");
   ok(jobs.rows.some((j) => j.tenant_id === "ca"), "requestOtp schedules the sweep for its store");
   await inA(() => db.deleteFrom("notifications").where("id", "=", "ntf_fresh_otp").execute());
