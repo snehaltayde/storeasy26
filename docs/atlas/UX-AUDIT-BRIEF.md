@@ -29,7 +29,7 @@ Use the Feature Atlas as your checklist. Every record names a screen and its act
 |---|---|---|
 | Platform console | `docs/atlas/platform.md` | ready: start here |
 | Store admin | `docs/atlas/admin.md` | ready |
-| Storefront | `docs/atlas/storefront.md` | to come |
+| Storefront | `docs/atlas/storefront.md` | ready |
 
 For each feature in the atlas:
 
