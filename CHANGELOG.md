@@ -10,6 +10,7 @@ Versions: MAJOR.MINOR.PATCH. A release with an Add is a MINOR bump; fixes and tw
 * Dev - Feature Atlas, part 2: every store admin feature in docs/atlas/admin.md (242 records across content and design, catalog and selling, orders and customers, access and settings, apps and AI), with the permission matrix, the order state machine, every section kind, offer type, plugin and shopper notification. The coverage check now covers the admin too (104 pages and routes).
 * Dev - Feature Atlas, part 3: every storefront feature in docs/atlas/storefront.md (164 records across browse and discover, cart and checkout, account and after the sale), with every cart and checkout error code, the order of checkout checks and every message a shopper receives. The coverage check now spans all 212 pages and routes.
 * Dev - docs/atlas/UX-AUDIT-BRIEF.md: the brief for the UX gap study.
+* Dev - docs/atlas/BACKLOG.md: one ranked backlog from the atlas: 109 possible defects (money and privacy first) and 120 improvement items in 14 themes, with a suggested phase order (Phase 11 to 18).
 
 = 1.2.1 - 2026-11-30 =
 
