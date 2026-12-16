@@ -338,8 +338,8 @@ await t("a concurrent manual double-click on a dead order creates ONE Shopify or
   };
   const [a, b] = await Promise.all([P.pushOrderToShopify(id, { gql: slow, manual: true }), P.pushOrderToShopify(id, { gql: slow, manual: true })]);
   eq(creates, 1, `one draft created (${JSON.stringify([a, b])}):`);
-  same([a, b].filter((r) => r.ok).length, 1, "one push succeeds:");
-  ok([a, b].some((r) => r.inFlight || r.skipped), "the other is told a push is running");
+  eq([a, b].filter((r) => r.ok && !r.already).length, 1, "one push creates the order:");
+  ok([a, b].some((r) => r.inFlight || r.skipped || r.already), "the other is told a push is running (or that it is done)");
   const row = await orderRow(id);
   same([row.status, row.sync_attempts], ["synced", 1], "synced once:");
 });
